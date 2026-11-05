@@ -10,6 +10,8 @@ class Zone {
   final String? imageUrl;
   final String? googleMapsUrl;
   final double? distanceKm;
+  final double hourlyRate;
+  final double maxDurationHours;
 
   Zone({
     required this.id,
@@ -23,6 +25,8 @@ class Zone {
     this.imageUrl,
     this.googleMapsUrl,
     this.distanceKm,
+    this.hourlyRate = 0,
+    this.maxDurationHours = 24,
   });
 
   factory Zone.fromJson(Map<String, dynamic> json) {
@@ -50,6 +54,9 @@ class Zone {
       imageUrl: imageFrom(json['zone_image']),
       googleMapsUrl: json['google_maps_url'],
       distanceKm: null,
+      hourlyRate: double.tryParse(json['hourly_rate']?.toString() ?? '') ?? 0,
+      maxDurationHours:
+          double.tryParse(json['max_duration_hours']?.toString() ?? '') ?? 24,
     );
   }
 
@@ -65,6 +72,8 @@ class Zone {
     String? imageUrl,
     String? googleMapsUrl,
     double? distanceKm,
+    double? hourlyRate,
+    double? maxDurationHours,
   }) {
     return Zone(
       id: id ?? this.id,
@@ -78,6 +87,8 @@ class Zone {
       imageUrl: imageUrl ?? this.imageUrl,
       googleMapsUrl: googleMapsUrl ?? this.googleMapsUrl,
       distanceKm: distanceKm ?? this.distanceKm,
+      hourlyRate: hourlyRate ?? this.hourlyRate,
+      maxDurationHours: maxDurationHours ?? this.maxDurationHours,
     );
   }
 }

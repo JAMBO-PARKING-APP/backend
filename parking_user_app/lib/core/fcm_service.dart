@@ -14,8 +14,7 @@ class FCMService {
       FlutterLocalNotificationsPlugin();
 
   Future<void> initialize() async {
-    // StartupPermissionService owns the user-facing permission prompt.
-    // Initialize notification delivery here without prompting a second time.
+    // Permission prompts are left to the notification opt-in flow.
     const AndroidInitializationSettings androidSettings =
         AndroidInitializationSettings('@mipmap/ic_launcher');
     const DarwinInitializationSettings iosSettings =

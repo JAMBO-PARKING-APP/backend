@@ -48,11 +48,31 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   Future<bool> _startCamera() async {
-    if (!await Permission.camera.isGranted) {
-      _switchToManual(
-        'Camera access is unavailable. Enter the plate manually or enable '
-        'camera access in Settings.',
-      );
+    var status = await Permission.camera.status;
+    if (status.isDenied) {
+      try {
+        status = await Permission.camera.request();
+      } on PlatformException catch (error) {
+        debugPrint('Unable to request camera permission: $error');
+        _switchToManual(
+          'Camera access is unavailable. Enter the plate manually.',
+        );
+        return false;
+      }
+    }
+
+    if (!status.isGranted) {
+      if (status.isPermanentlyDenied) {
+        _switchToManual(
+          'Camera access is disabled. Enable it in Settings or enter the '
+          'plate manually.',
+        );
+        if (mounted) await _showCameraSettingsPrompt();
+      } else {
+        _switchToManual(
+          'Camera access was not granted. You can enter the plate manually.',
+        );
+      }
       return false;
     }
 
@@ -71,6 +91,30 @@ class _ScannerScreenState extends State<ScannerScreen>
 
     _switchToManual('QR scanning is unavailable. Enter the plate manually.');
     return false;
+  }
+
+  Future<void> _showCameraSettingsPrompt() async {
+    final openSettings = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Camera access is off'),
+        content: const Text(
+          'To scan parking QR codes, allow camera access in your device '
+          'Settings. You can still enter the plate manually.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Not now'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Open Settings'),
+          ),
+        ],
+      ),
+    );
+    if (openSettings == true) await openAppSettings();
   }
 
   @override
@@ -333,14 +377,16 @@ class _ScannerScreenState extends State<ScannerScreen>
           children: [
             Icon(
               isValid ? Icons.check_circle : Icons.error,
-              color: isValid ? Colors.green : Colors.red,
+              color: isValid ? AppTheme.successColor : Colors.red,
               size: 28,
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Text(
                 isValid ? 'Valid Session' : 'Invalid Session',
-                style: TextStyle(color: isValid ? Colors.green : Colors.red),
+                style: TextStyle(
+                  color: isValid ? AppTheme.successColor : Colors.red,
+                ),
               ),
             ),
           ],

@@ -13,8 +13,7 @@ class LocationService {
   DateTime? _lastUpdateTime;
 
   static const int _updateIntervalSeconds = 60;
-  static const int _distanceFilterMeters =
-      30;
+  static const int _distanceFilterMeters = 30;
 
   Future<void> startTracking() async {
     bool serviceEnabled;
@@ -28,11 +27,8 @@ class LocationService {
 
     permission = await Geolocator.checkPermission();
     if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-      if (permission == LocationPermission.denied) {
-        debugPrint('Location permissions are denied');
-        return;
-      }
+      debugPrint('Location permissions are denied; tracking not started.');
+      return;
     }
 
     if (permission == LocationPermission.deniedForever) {
@@ -64,7 +60,7 @@ class LocationService {
     final now = DateTime.now();
     if (_lastUpdateTime != null &&
         now.difference(_lastUpdateTime!).inSeconds < _updateIntervalSeconds) {
-      return; 
+      return;
     }
 
     _sendLocationUpdate(position);

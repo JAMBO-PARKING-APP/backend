@@ -2,21 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 class AppTheme {
-  static const Color primaryColor = Color(0xFF123D2F);
-  static const Color primaryDark = Color(0xFF0A241C);
-  static const Color primarySoft = Color(0xFF1C5A45);
-  static const Color accentColor = Color(0xFFD4A24C);
-  static const Color accentSoft = Color(0xFFE7C98A);
-  static const Color successColor = Color(0xFF10B981);
+  static const Color primaryColor = Color(0xFF282B54);
+  static const Color primaryDark = Color(0xFF1E2147);
+  static const Color primarySoft = Color(0xFF50547F);
+  static const Color accentColor = Color(0xFF282B54);
+  static const Color accentSoft = Color(0xFFE9EAF2);
+  static const Color successColor = Color(0xFF282B54);
   static const Color warningColor = Color(0xFFF59E0B);
   static const Color errorColor = Color(0xFFEF4444);
-  static const Color backgroundColor = Color(0xFFF6F4EE);
+  static const Color backgroundColor = Color(0xFFF7F7FA);
   static const Color cardColor = Colors.white;
-  static const Color surfaceColor = Color(0xFFFBFAF7);
-  static const Color textPrimary = Color(0xFF18201D);
-  static const Color textSecondary = Color(0xFF66756F);
-  static const Color borderColor = Color(0xFFE8E2D6);
-  static const Color scaffoldMuted = Color(0xFFF6F4EE);
+  static const Color surfaceColor = Color(0xFFFCFCFD);
+  static const Color textPrimary = Color(0xFF16161E);
+  static const Color textSecondary = Color(0xFF6F707C);
+  static const Color borderColor = Color(0xFFE4E4EB);
+  static const Color scaffoldMuted = Color(0xFFF7F7FA);
 
   static final ThemeData officerTheme = ThemeData(
     useMaterial3: true,
@@ -85,7 +85,7 @@ class AppTheme {
       color: cardColor,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(22),
         side: const BorderSide(color: borderColor, width: 1),
       ),
       margin: EdgeInsets.zero,
@@ -135,8 +135,8 @@ class AppTheme {
       ),
     ),
     floatingActionButtonTheme: FloatingActionButtonThemeData(
-      backgroundColor: accentColor,
-      foregroundColor: primaryDark,
+      backgroundColor: primaryColor,
+      foregroundColor: Colors.white,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
       elevation: 0,
     ),
@@ -167,4 +167,3 @@ class AppTheme {
     ),
   );
 }
-

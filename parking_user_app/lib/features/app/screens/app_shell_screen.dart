@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/widgets/duration_knob.dart';
 import 'package:parking_user_app/core/location_service.dart';
 import 'package:parking_user_app/features/auth/providers/auth_provider.dart';
 import 'package:parking_user_app/features/auth/models/vehicle_model.dart';
@@ -8,9 +12,11 @@ import 'package:parking_user_app/features/auth/screens/profile_screen.dart';
 import 'package:parking_user_app/features/notifications/providers/notification_provider.dart';
 import 'package:parking_user_app/features/notifications/screens/notification_screen.dart';
 import 'package:parking_user_app/features/parking/models/zone_model.dart';
+import 'package:parking_user_app/features/parking/models/parking_session_model.dart';
 import 'package:parking_user_app/features/parking/providers/parking_session_provider.dart';
 import 'package:parking_user_app/features/parking/providers/reservation_provider.dart';
 import 'package:parking_user_app/features/parking/providers/zone_provider.dart';
+import 'package:parking_user_app/features/parking/screens/session_detail_screen.dart';
 import 'package:parking_user_app/features/payments/screens/wallet_screen.dart';
 import 'package:parking_user_app/features/rewards/screens/rewards_screen.dart';
 import 'package:parking_user_app/features/support/screens/support_screen.dart';
@@ -95,11 +101,11 @@ class _AppShellScreenState extends State<AppShellScreen> {
       _showMessage('Add a vehicle to your profile before starting parking.');
       return;
     }
-    final vehicleId = await showDialog<String>(
+    final selection = await showDialog<_SessionSelection>(
       context: context,
-      builder: (context) => _VehiclePickerDialog(vehicles: vehicles),
+      builder: (context) => _SessionDialog(zone: zone, vehicles: vehicles),
     );
-    if (vehicleId == null || !mounted) return;
+    if (selection == null || !mounted) return;
     final position = await LocationService().getCurrentPosition();
     if (!mounted) return;
     if (position == null) {
@@ -107,9 +113,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
       return;
     }
     final success = await context.read<ParkingSessionProvider>().startSession(
-      vehicleId: vehicleId,
+      vehicleId: selection.vehicleId,
       zoneId: zone.id,
-      durationMinutes: 60,
+      durationMinutes: selection.durationMinutes,
       latitude: position.latitude,
       longitude: position.longitude,
     );
@@ -136,12 +142,13 @@ class _AppShellScreenState extends State<AppShellScreen> {
           _ReservationDialog(zones: zones, vehicles: vehicles),
     );
     if (selection == null || !mounted) return;
-    final from = DateTime.now().add(const Duration(minutes: 15));
     final success = await context.read<ReservationProvider>().createReservation(
       vehicleId: selection.vehicleId,
       zoneId: selection.zoneId,
-      reservedFrom: from,
-      reservedUntil: from.add(const Duration(hours: 1)),
+      reservedFrom: selection.reservedFrom,
+      reservedUntil: selection.reservedFrom.add(
+        Duration(minutes: selection.durationMinutes),
+      ),
       confirmImmediately: true,
       paymentMethod: 'wallet',
     );
@@ -247,6 +254,10 @@ class _ExploreTab extends StatelessWidget {
                 ],
               ),
             ),
+            if (sessions.isNotEmpty) ...[
+              const SizedBox(height: 16),
+              _ActiveSessionCard(session: sessions.first),
+            ],
             const SizedBox(height: 20),
             Text('Nearby zones', style: Theme.of(context).textTheme.titleLarge),
             const SizedBox(height: 8),
@@ -326,40 +337,7 @@ class _SessionsTab extends StatelessWidget {
               itemCount: provider.sessions.length,
               itemBuilder: (context, index) {
                 final session = provider.sessions[index];
-                final active = session.status == 'active';
-                return Card(
-                  child: ListTile(
-                    title: Text(session.vehiclePlate),
-                    subtitle: Text(
-                      '${session.zoneName ?? 'Parking zone'} · ${session.status}'
-                      '\nEnds ${TimeOfDay.fromDateTime(session.plannedEndTime).format(context)}',
-                    ),
-                    isThreeLine: true,
-                    trailing: active
-                        ? IconButton(
-                            tooltip: 'End session',
-                            icon: const Icon(Icons.stop_circle_outlined),
-                            onPressed: () async {
-                              final ended = await context
-                                  .read<ParkingSessionProvider>()
-                                  .endSession(session.id);
-                              if (context.mounted) {
-                                ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(
-                                    content: Text(
-                                      ended
-                                          ? 'Session ended.'
-                                          : provider.errorMessage ??
-                                                'Could not end session.',
-                                    ),
-                                  ),
-                                );
-                              }
-                            },
-                          )
-                        : const Icon(Icons.receipt_long_outlined),
-                  ),
-                );
+                return _ParkingSessionCard(session: session);
               },
             ),
     );
@@ -403,20 +381,75 @@ class _ReservationsTab extends StatelessWidget {
               itemBuilder: (context, index) {
                 final reservation = provider.reservations[index];
                 return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
                   child: Padding(
-                    padding: const EdgeInsets.all(12),
+                    padding: const EdgeInsets.all(16),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          title: Text(reservation.zoneName),
-                          subtitle: Text(
-                            '${reservation.vehiclePlate} · ${reservation.status}\n'
-                            '${reservation.startTime.toLocal()}',
-                          ),
-                          isThreeLine: true,
-                          trailing: Text(reservation.cost.toStringAsFixed(0)),
+                        Row(
+                          children: [
+                            Container(
+                              padding: const EdgeInsets.all(12),
+                              decoration: BoxDecoration(
+                                color: AppTheme.primaryColor.withValues(
+                                  alpha: 0.14,
+                                ),
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: const Icon(
+                                Icons.event_available_rounded,
+                                color: AppTheme.primaryDark,
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    reservation.zoneName,
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleMedium
+                                        ?.copyWith(fontWeight: FontWeight.w700),
+                                  ),
+                                  Text(
+                                    reservation.vehiclePlate,
+                                    style: Theme.of(
+                                      context,
+                                    ).textTheme.bodyMedium,
+                                  ),
+                                ],
+                              ),
+                            ),
+                            _StatusPill(status: reservation.status),
+                          ],
                         ),
+                        const SizedBox(height: 14),
+                        Row(
+                          children: [
+                            const Icon(
+                              Icons.schedule_rounded,
+                              size: 18,
+                              color: AppTheme.textSecondary,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                '${DateFormat('EEE, d MMM · h:mm a').format(reservation.startTime.toLocal())}'
+                                ' – ${DateFormat('h:mm a').format(reservation.endTime.toLocal())}',
+                                style: Theme.of(context).textTheme.bodyMedium,
+                              ),
+                            ),
+                            Text(
+                              'UGX ${reservation.cost.toStringAsFixed(0)}',
+                              style: Theme.of(context).textTheme.titleSmall
+                                  ?.copyWith(fontWeight: FontWeight.w800),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 8),
                         Wrap(
                           alignment: WrapAlignment.end,
                           spacing: 8,
@@ -466,34 +499,429 @@ class _ReservationsTab extends StatelessWidget {
   }
 }
 
-class _VehiclePickerDialog extends StatelessWidget {
-  const _VehiclePickerDialog({required this.vehicles});
+class _SessionSelection {
+  const _SessionSelection(this.vehicleId, this.durationMinutes);
 
+  final String vehicleId;
+  final int durationMinutes;
+}
+
+class _SessionDialog extends StatefulWidget {
+  const _SessionDialog({required this.zone, required this.vehicles});
+
+  final Zone zone;
   final List<VehicleModel> vehicles;
 
   @override
+  State<_SessionDialog> createState() => _SessionDialogState();
+}
+
+class _SessionDialogState extends State<_SessionDialog> {
+  late String _vehicleId = widget.vehicles.first.id;
+  int _durationMinutes = 60;
+
+  int get _maxDurationMinutes => _maximumDurationMinutes(widget.zone);
+
+  @override
+  void initState() {
+    super.initState();
+    _durationMinutes = _durationMinutes.clamp(1, _maxDurationMinutes).toInt();
+  }
+
+  @override
   Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Choose a vehicle'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: vehicles
-          .map(
-            (vehicle) => ListTile(
-              title: Text(vehicle.licensePlate),
-              subtitle: Text('${vehicle.make} ${vehicle.model}'.trim()),
-              onTap: () => Navigator.of(context).pop(vehicle.id),
+    title: const Text('Start a parking session'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            widget.zone.name,
+            style: Theme.of(context).textTheme.titleMedium,
+          ),
+          const SizedBox(height: 16),
+          DropdownButtonFormField<String>(
+            initialValue: _vehicleId,
+            decoration: const InputDecoration(
+              labelText: 'Vehicle',
+              prefixIcon: Icon(Icons.directions_car_rounded),
             ),
-          )
-          .toList(),
+            items: widget.vehicles
+                .map(
+                  (vehicle) => DropdownMenuItem<String>(
+                    value: vehicle.id,
+                    child: Text(vehicle.licensePlate),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) setState(() => _vehicleId = value);
+            },
+          ),
+          const SizedBox(height: 18),
+          _DurationSelector(
+            durationMinutes: _durationMinutes,
+            maxDurationMinutes: _maxDurationMinutes,
+            onChanged: (minutes) => setState(() => _durationMinutes = minutes),
+          ),
+          if (widget.zone.hourlyRate > 0) ...[
+            const SizedBox(height: 8),
+            Text(
+              'Estimated total: UGX ${(widget.zone.hourlyRate * _durationMinutes / 60).toStringAsFixed(0)}',
+              style: Theme.of(context).textTheme.bodyMedium,
+            ),
+          ],
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Cancel'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(
+          context,
+        ).pop(_SessionSelection(_vehicleId, _durationMinutes)),
+        child: const Text('Continue'),
+      ),
+    ],
+  );
+}
+
+class _ParkingSessionCard extends StatelessWidget {
+  const _ParkingSessionCard({required this.session});
+
+  final ParkingSession session;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = session.status == 'active';
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(22),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => ParkingSessionDetailScreen(session: session),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(12),
+                    decoration: BoxDecoration(
+                      color: AppTheme.primaryColor.withValues(alpha: 0.16),
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                    child: const Icon(
+                      Icons.directions_car_rounded,
+                      color: AppTheme.primaryDark,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          session.vehiclePlate,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
+                        ),
+                        Text(
+                          session.zoneName ?? 'Parking zone',
+                          style: Theme.of(context).textTheme.bodyMedium,
+                        ),
+                      ],
+                    ),
+                  ),
+                  _StatusPill(status: session.status),
+                ],
+              ),
+              const SizedBox(height: 14),
+              Row(
+                children: [
+                  Icon(
+                    active ? Icons.timer_outlined : Icons.schedule_rounded,
+                    size: 18,
+                    color: active
+                        ? AppTheme.primaryDark
+                        : AppTheme.textSecondary,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      active
+                          ? 'Time remaining'
+                          : 'Ended ${DateFormat('EEE, d MMM · h:mm a').format((session.actualEndTime ?? session.plannedEndTime).toLocal())}',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                  ),
+                  if (active)
+                    _LiveCountdown(
+                      endTime: session.plannedEndTime,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        color: AppTheme.primaryDark,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: const [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                ],
+              ),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Text(
+                    'Tap for session details',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: AppTheme.textSecondary,
+                    ),
+                  ),
+                  if (active)
+                    TextButton.icon(
+                      onPressed: () async {
+                        final ended = await context
+                            .read<ParkingSessionProvider>()
+                            .endSession(session.id);
+                        if (!context.mounted) return;
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              ended
+                                  ? 'Session ended.'
+                                  : context
+                                            .read<ParkingSessionProvider>()
+                                            .errorMessage ??
+                                        'Could not end session.',
+                            ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.stop_circle_outlined, size: 18),
+                      label: const Text('End'),
+                    ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ActiveSessionCard extends StatelessWidget {
+  const _ActiveSessionCard({required this.session});
+
+  final ParkingSession session;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    color: AppTheme.primaryDark,
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22)),
+    child: InkWell(
+      borderRadius: BorderRadius.circular(22),
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => ParkingSessionDetailScreen(session: session),
+        ),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(18),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: AppTheme.primaryColor,
+                borderRadius: BorderRadius.circular(16),
+              ),
+              child: const Icon(
+                Icons.local_parking_rounded,
+                color: AppTheme.primaryDark,
+              ),
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'PARKING ACTIVE',
+                    style: TextStyle(
+                      color: AppTheme.accentSoft,
+                      fontSize: 11,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 1.1,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    session.vehiclePlate,
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    session.zoneName ?? 'Parking zone',
+                    style: const TextStyle(color: Colors.white70),
+                  ),
+                ],
+              ),
+            ),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              children: [
+                _LiveCountdown(
+                  endTime: session.plannedEndTime,
+                  style: const TextStyle(
+                    color: AppTheme.primaryColor,
+                    fontSize: 16,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: [FontFeature.tabularFigures()],
+                  ),
+                ),
+                const Text(
+                  'remaining',
+                  style: TextStyle(color: Colors.white70, fontSize: 11),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
 
+class _LiveCountdown extends StatefulWidget {
+  const _LiveCountdown({required this.endTime, this.style});
+
+  final DateTime endTime;
+  final TextStyle? style;
+
+  @override
+  State<_LiveCountdown> createState() => _LiveCountdownState();
+}
+
+class _LiveCountdownState extends State<_LiveCountdown> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = widget.endTime.difference(DateTime.now());
+    if (remaining.isNegative) {
+      return Text('00:00:00', style: widget.style);
+    }
+    final hours = remaining.inHours.toString().padLeft(2, '0');
+    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+    return Text('$hours:$minutes:$seconds', style: widget.style);
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status});
+
+  final String status;
+
+  @override
+  Widget build(BuildContext context) {
+    final active = status == 'active' || status == 'confirmed';
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      decoration: BoxDecoration(
+        color: (active ? AppTheme.primaryColor : AppTheme.textSecondary)
+            .withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        status.replaceAll('_', ' ').toUpperCase(),
+        style: TextStyle(
+          color: active ? AppTheme.primaryDark : AppTheme.textSecondary,
+          fontSize: 10,
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+}
+
+class _DurationSelector extends StatelessWidget {
+  const _DurationSelector({
+    required this.durationMinutes,
+    required this.maxDurationMinutes,
+    required this.onChanged,
+  });
+
+  final int durationMinutes;
+  final int maxDurationMinutes;
+  final ValueChanged<int> onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            const Icon(Icons.schedule_rounded, color: AppTheme.primaryDark),
+            const SizedBox(width: 8),
+            const Expanded(child: Text('Parking duration')),
+          ],
+        ),
+        const SizedBox(height: 8),
+        DurationKnob(
+          minutes: durationMinutes,
+          maxMinutes: maxDurationMinutes,
+          onChanged: onChanged,
+        ),
+        Text(
+          'Turn the dial clockwise to add time. Tap the center to enter '
+          'minutes (1–$maxDurationMinutes).',
+          style: Theme.of(context).textTheme.bodySmall,
+          textAlign: TextAlign.center,
+        ),
+      ],
+    );
+  }
+}
+
 class _ReservationSelection {
-  const _ReservationSelection(this.zoneId, this.vehicleId);
+  const _ReservationSelection(
+    this.zoneId,
+    this.vehicleId,
+    this.reservedFrom,
+    this.durationMinutes,
+  );
 
   final String zoneId;
   final String vehicleId;
+  final DateTime reservedFrom;
+  final int durationMinutes;
 }
 
 class _ReservationDialog extends StatefulWidget {
@@ -509,45 +937,87 @@ class _ReservationDialog extends StatefulWidget {
 class _ReservationDialogState extends State<_ReservationDialog> {
   late String _zoneId = widget.zones.first.id;
   late String _vehicleId = widget.vehicles.first.id;
+  DateTime _reservedFrom = DateTime.now().add(const Duration(minutes: 15));
+  int _durationMinutes = 60;
+
+  Zone get _selectedZone =>
+      widget.zones.firstWhere((zone) => zone.id == _zoneId);
+  int get _maxDurationMinutes => _maximumDurationMinutes(_selectedZone);
+
+  @override
+  void initState() {
+    super.initState();
+    _durationMinutes = _durationMinutes.clamp(1, _maxDurationMinutes).toInt();
+  }
 
   @override
   Widget build(BuildContext context) => AlertDialog(
     title: const Text('Reserve parking'),
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        DropdownButtonFormField<String>(
-          initialValue: _zoneId,
-          decoration: const InputDecoration(labelText: 'Zone'),
-          items: widget.zones
-              .map(
-                (zone) =>
-                    DropdownMenuItem(value: zone.id, child: Text(zone.name)),
-              )
-              .toList(),
-          onChanged: (value) {
-            if (value != null) setState(() => _zoneId = value);
-          },
-        ),
-        const SizedBox(height: 12),
-        DropdownButtonFormField<String>(
-          initialValue: _vehicleId,
-          decoration: const InputDecoration(labelText: 'Vehicle'),
-          items: widget.vehicles
-              .map(
-                (vehicle) => DropdownMenuItem<String>(
-                  value: vehicle.id,
-                  child: Text(vehicle.licensePlate),
-                ),
-              )
-              .toList(),
-          onChanged: (value) {
-            if (value != null) setState(() => _vehicleId = value);
-          },
-        ),
-        const SizedBox(height: 12),
-        const Text('One-hour reservation starting in 15 minutes.'),
-      ],
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          DropdownButtonFormField<String>(
+            initialValue: _zoneId,
+            decoration: const InputDecoration(labelText: 'Zone'),
+            items: widget.zones
+                .map(
+                  (zone) =>
+                      DropdownMenuItem(value: zone.id, child: Text(zone.name)),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) {
+                setState(() {
+                  _zoneId = value;
+                  _durationMinutes = _durationMinutes
+                      .clamp(1, _maxDurationMinutes)
+                      .toInt();
+                });
+              }
+            },
+          ),
+          const SizedBox(height: 12),
+          DropdownButtonFormField<String>(
+            initialValue: _vehicleId,
+            decoration: const InputDecoration(labelText: 'Vehicle'),
+            items: widget.vehicles
+                .map(
+                  (vehicle) => DropdownMenuItem<String>(
+                    value: vehicle.id,
+                    child: Text(vehicle.licensePlate),
+                  ),
+                )
+                .toList(),
+            onChanged: (value) {
+              if (value != null) setState(() => _vehicleId = value);
+            },
+          ),
+          const SizedBox(height: 16),
+          _DurationSelector(
+            durationMinutes: _durationMinutes,
+            maxDurationMinutes: _maxDurationMinutes,
+            onChanged: (minutes) => setState(() => _durationMinutes = minutes),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            onPressed: _chooseStartTime,
+            icon: const Icon(Icons.calendar_month_rounded),
+            label: Text(
+              DateFormat('EEE, d MMM · h:mm a').format(_reservedFrom),
+            ),
+          ),
+          if (!_reservedFrom.isAfter(DateTime.now()))
+            const Padding(
+              padding: EdgeInsets.only(top: 6),
+              child: Text(
+                'Choose a future start time.',
+                style: TextStyle(color: AppTheme.errorColor),
+              ),
+            ),
+        ],
+      ),
     ),
     actions: [
       TextButton(
@@ -555,14 +1025,48 @@ class _ReservationDialogState extends State<_ReservationDialog> {
         child: const Text('Cancel'),
       ),
       FilledButton(
-        onPressed: () => Navigator.of(
-          context,
-        ).pop(_ReservationSelection(_zoneId, _vehicleId)),
+        onPressed: _reservedFrom.isAfter(DateTime.now())
+            ? () => Navigator.of(context).pop(
+                _ReservationSelection(
+                  _zoneId,
+                  _vehicleId,
+                  _reservedFrom,
+                  _durationMinutes,
+                ),
+              )
+            : null,
         child: const Text('Create'),
       ),
     ],
   );
+
+  Future<void> _chooseStartTime() async {
+    final date = await showDatePicker(
+      context: context,
+      initialDate: _reservedFrom,
+      firstDate: DateTime.now(),
+      lastDate: DateTime.now().add(const Duration(days: 30)),
+    );
+    if (date == null || !mounted) return;
+    final time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_reservedFrom),
+    );
+    if (time == null || !mounted) return;
+    setState(() {
+      _reservedFrom = DateTime(
+        date.year,
+        date.month,
+        date.day,
+        time.hour,
+        time.minute,
+      );
+    });
+  }
 }
+
+int _maximumDurationMinutes(Zone zone) =>
+    (zone.maxDurationHours * 60).round().clamp(1, 360).toInt();
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({

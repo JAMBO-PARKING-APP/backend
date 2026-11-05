@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:parking_officer_app/features/parking/providers/zone_provider.dart';
@@ -7,7 +9,9 @@ import 'package:parking_officer_app/core/app_theme.dart';
 import 'package:parking_officer_app/features/enforcement/screens/activity_history_screen.dart';
 import 'package:parking_officer_app/features/auth/screens/profile_screen.dart';
 import 'package:parking_officer_app/features/parking/screens/verification_hub_screen.dart';
+import 'package:parking_officer_app/features/parking/screens/session_detail_screen.dart';
 import 'package:parking_officer_app/core/location_service.dart';
+import 'package:geolocator/geolocator.dart';
 
 class DashboardScreen extends StatefulWidget {
   const DashboardScreen({super.key});
@@ -18,6 +22,55 @@ class DashboardScreen extends StatefulWidget {
 
 class _DashboardScreenState extends State<DashboardScreen> {
   int _currentIndex = 0;
+
+  Future<void> _toggleDutyStatus(OfficerProvider officer) async {
+    final goOnline = !officer.isOnline;
+    Position? position;
+
+    if (goOnline) {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied) {
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.deniedForever && mounted) {
+        final openSettings = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Location access is off'),
+            content: const Text(
+              'Allow location access in Settings to share your location '
+              'while on duty.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(context).pop(false),
+                child: const Text('Continue without location'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(context).pop(true),
+                child: const Text('Open Settings'),
+              ),
+            ],
+          ),
+        );
+        if (openSettings == true) await Geolocator.openAppSettings();
+      }
+
+      if (permission == LocationPermission.whileInUse ||
+          permission == LocationPermission.always) {
+        position = await LocationService().getCurrentPosition();
+        await LocationService().startTracking();
+      }
+    }
+
+    if (!mounted) return;
+    officer.toggleOnlineStatus(
+      goOnline,
+      latitude: position?.latitude,
+      longitude: position?.longitude,
+    );
+  }
 
   @override
   void initState() {
@@ -34,17 +87,20 @@ class _DashboardScreenState extends State<DashboardScreen> {
   @override
   Widget build(BuildContext context) {
     final officer = context.watch<OfficerProvider>();
-    
+
     return Scaffold(
       extendBody: true,
       body: Stack(
         children: [
           _buildBody(),
-          
-          if (!officer.isOnline && _currentIndex != 3) // Don't show on profile tab
+
+          if (!officer.isOnline &&
+              _currentIndex != 3) // Don't show on profile tab
             Positioned.fill(
               child: Container(
-                color: Colors.white.withValues(alpha: 0.95), // Stark frosted overlay
+                color: Colors.white.withValues(
+                  alpha: 0.95,
+                ), // Stark frosted overlay
                 child: Center(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 40),
@@ -67,7 +123,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                           Container(
                             padding: const EdgeInsets.all(16),
                             decoration: BoxDecoration(
-                              color: AppTheme.primaryColor.withValues(alpha: 0.1),
+                              color: AppTheme.primaryColor.withValues(
+                                alpha: 0.1,
+                              ),
                               shape: BoxShape.circle,
                             ),
                             child: const Icon(
@@ -102,7 +160,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
                               decoration: BoxDecoration(
                                 color: Colors.red.withValues(alpha: 0.1),
                                 borderRadius: BorderRadius.circular(12),
-                                border: Border.all(color: Colors.red.withValues(alpha: 0.3)),
+                                border: Border.all(
+                                  color: Colors.red.withValues(alpha: 0.3),
+                                ),
                               ),
                               child: Text(
                                 officer.errorMessage!,
@@ -120,18 +180,7 @@ class _DashboardScreenState extends State<DashboardScreen> {
                             const CircularProgressIndicator()
                           else
                             ElevatedButton(
-                              onPressed: () async {
-                                final pos = await LocationService().getCurrentPosition();
-                                if (pos != null) {
-                                  officer.toggleOnlineStatus(
-                                    true,
-                                    latitude: pos.latitude,
-                                    longitude: pos.longitude,
-                                  );
-                                } else {
-                                  officer.toggleOnlineStatus(true);
-                                }
-                              },
+                              onPressed: () => _toggleDutyStatus(officer),
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: AppTheme.primaryColor,
                                 minimumSize: const Size(double.infinity, 56),
@@ -154,22 +203,19 @@ class _DashboardScreenState extends State<DashboardScreen> {
                 ),
               ),
             ),
-          
+
           // Floating Bottom Navigation Bar
           Positioned(
             left: 24,
             right: 24,
-            bottom: 32, 
+            bottom: 32,
             child: ClipRRect(
               borderRadius: BorderRadius.circular(32),
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.circular(32),
-                  border: Border.all(
-                    color: AppTheme.borderColor,
-                    width: 1,
-                  ),
+                  border: Border.all(color: AppTheme.borderColor, width: 1),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.05),
@@ -272,22 +318,32 @@ class _DashboardScreenState extends State<DashboardScreen> {
               }
 
               // Automatically select first zone if none selected
-              if (zoneProvider.selectedZone == null && zoneProvider.zones.isNotEmpty) {
-                Future.microtask(() => zoneProvider.selectZone(zoneProvider.zones.first.id));
+              if (zoneProvider.selectedZone == null &&
+                  zoneProvider.zones.isNotEmpty) {
+                Future.microtask(
+                  () => zoneProvider.selectZone(zoneProvider.zones.first.id),
+                );
               }
 
               final sessions = zoneProvider.activeSessions;
-              
+
               if (sessions.isEmpty) {
                 return Center(
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.directions_car_filled_outlined, size: 64, color: Colors.grey.withValues(alpha: 0.3)),
+                      Icon(
+                        Icons.directions_car_filled_outlined,
+                        size: 64,
+                        color: Colors.grey.withValues(alpha: 0.3),
+                      ),
                       const SizedBox(height: 16),
                       const Text(
                         'No active vehicles in this zone',
-                        style: TextStyle(color: AppTheme.textSecondary, fontSize: 16),
+                        style: TextStyle(
+                          color: AppTheme.textSecondary,
+                          fontSize: 16,
+                        ),
                       ),
                     ],
                   ),
@@ -295,7 +351,12 @@ class _DashboardScreenState extends State<DashboardScreen> {
               }
 
               return ListView.builder(
-                padding: const EdgeInsets.only(top: 8, left: 16, right: 16, bottom: 120),
+                padding: const EdgeInsets.only(
+                  top: 8,
+                  left: 16,
+                  right: 16,
+                  bottom: 120,
+                ),
                 itemCount: sessions.length,
                 itemBuilder: (context, index) {
                   final session = sessions[index];
@@ -310,65 +371,9 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildVehiclePatrolCard(ParkingSession session) {
-    final remaining = session.plannedEndTime.difference(DateTime.now());
-    final isOverdue = remaining.isNegative;
-    
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: ListTile(
-        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-        leading: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: (isOverdue ? Colors.red : AppTheme.primaryColor).withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Icon(
-            Icons.directions_car_rounded,
-            color: isOverdue ? Colors.red : AppTheme.primaryColor,
-          ),
-        ),
-        title: Text(
-          session.vehiclePlate,
-          style: const TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: 18,
-            letterSpacing: 1.2,
-          ),
-        ),
-        subtitle: Text(
-          'Ends: ${session.plannedEndTime.hour}:${session.plannedEndTime.minute.toString().padLeft(2, '0')}',
-          style: TextStyle(color: Colors.grey[600]),
-        ),
-        trailing: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: isOverdue ? Colors.red : Colors.green[50],
-            borderRadius: BorderRadius.circular(8),
-          ),
-          child: Text(
-            isOverdue 
-                ? 'OVERDUE' 
-                : '${remaining.inHours}:${(remaining.inMinutes % 60).toString().padLeft(2, '0')}:${(remaining.inSeconds % 60).toString().padLeft(2, '0')}',
-            style: TextStyle(
-              color: isOverdue ? Colors.white : Colors.green[700],
-              fontWeight: FontWeight.bold,
-              fontSize: 12,
-            ),
-          ),
-        ),
-      ),
+    return _VehiclePatrolCard(
+      session: session,
+      zoneId: context.read<ZoneProvider>().selectedZone?.id ?? '',
     );
   }
 
@@ -403,25 +408,13 @@ class _DashboardScreenState extends State<DashboardScreen> {
             ),
           ),
           GestureDetector(
-            onTap: () async {
-              final pos = await LocationService().getCurrentPosition();
-              if (pos != null) {
-                officer.toggleOnlineStatus(
-                  !officer.isOnline,
-                  latitude: pos.latitude,
-                  longitude: pos.longitude,
-                );
-              } else {
-                officer.toggleOnlineStatus(!officer.isOnline);
-              }
-            },
+            onTap: () => _toggleDutyStatus(officer),
             child: _buildDutyStatusChip(officer),
           ),
         ],
       ),
     );
   }
-
 
   Widget _buildDutyStatusChip(OfficerProvider provider) {
     return Container(
@@ -462,5 +455,99 @@ class _DashboardScreenState extends State<DashboardScreen> {
       ),
     );
   }
+}
 
+class _VehiclePatrolCard extends StatefulWidget {
+  const _VehiclePatrolCard({required this.session, required this.zoneId});
+
+  final ParkingSession session;
+  final String zoneId;
+
+  @override
+  State<_VehiclePatrolCard> createState() => _VehiclePatrolCardState();
+}
+
+class _VehiclePatrolCardState extends State<_VehiclePatrolCard> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final remaining = widget.session.plannedEndTime.difference(DateTime.now());
+    final isOverdue = remaining.isNegative;
+    final hours = remaining.inHours.toString().padLeft(2, '0');
+    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: ListTile(
+        contentPadding: const EdgeInsets.symmetric(
+          horizontal: 18,
+          vertical: 10,
+        ),
+        leading: Container(
+          padding: const EdgeInsets.all(12),
+          decoration: BoxDecoration(
+            color: AppTheme.primaryColor.withValues(alpha: 0.18),
+            borderRadius: BorderRadius.circular(14),
+          ),
+          child: const Icon(
+            Icons.directions_car_rounded,
+            color: AppTheme.primaryDark,
+          ),
+        ),
+        title: Text(
+          widget.session.vehiclePlate,
+          style: const TextStyle(
+            fontWeight: FontWeight.w800,
+            fontSize: 17,
+            letterSpacing: 0.6,
+          ),
+        ),
+        subtitle: Text(
+          '${widget.session.zoneName ?? 'Parking zone'} · Ends ${TimeOfDay.fromDateTime(widget.session.plannedEndTime.toLocal()).format(context)}',
+        ),
+        trailing: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Text(
+              isOverdue ? 'OVERDUE' : '$hours:$minutes:$seconds',
+              style: TextStyle(
+                color: isOverdue ? AppTheme.errorColor : AppTheme.primaryDark,
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+              ),
+            ),
+            const Text(
+              'time left',
+              style: TextStyle(color: AppTheme.textSecondary, fontSize: 10),
+            ),
+          ],
+        ),
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => SessionDetailScreen(
+              session: widget.session,
+              zoneId: widget.zoneId,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

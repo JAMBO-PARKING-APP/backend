@@ -1,7 +1,6 @@
 import 'package:firebase_core/firebase_core.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:parking_user_app/core/app_theme.dart';
 import 'package:parking_user_app/core/analytics_service.dart';
@@ -11,7 +10,6 @@ import 'package:parking_user_app/core/localizations.dart';
 import 'package:parking_user_app/core/location_service.dart';
 import 'package:parking_user_app/core/providers/connectivity_provider.dart';
 import 'package:parking_user_app/core/settings_provider.dart';
-import 'package:parking_user_app/core/startup_permission_service.dart';
 import 'package:parking_user_app/core/system_config_service.dart';
 import 'package:parking_user_app/core/widgets/network_error_widget.dart';
 import 'package:parking_user_app/features/app/screens/app_shell_screen.dart';
@@ -226,13 +224,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Future<void> _initialize() async {
-    try {
-      await StartupPermissionService.requestOnFirstLaunch(context);
-    } on PlatformException catch (error) {
-      debugPrint('Startup location permission setup failed: $error');
-    } catch (error) {
-      debugPrint('Startup permissions setup failed: $error');
-    }
     if (mounted) {
       await context.read<AuthProvider>().checkAuth();
     }

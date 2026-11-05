@@ -110,7 +110,9 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: AppTheme.errorColor.withValues(alpha: 0.1),
+                                color: AppTheme.errorColor.withValues(
+                                  alpha: 0.1,
+                                ),
                                 shape: BoxShape.circle,
                               ),
                               child: const Icon(
@@ -151,12 +153,16 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
                                     ),
                                   );
                                 },
-                                icon: const Icon(Icons.add_circle_outline_rounded),
+                                icon: const Icon(
+                                  Icons.add_circle_outline_rounded,
+                                ),
                                 label: const Text('Create Guest Session'),
                                 style: ElevatedButton.styleFrom(
                                   backgroundColor: AppTheme.primaryColor,
                                   foregroundColor: Colors.white,
-                                  padding: const EdgeInsets.symmetric(vertical: 14),
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(12),
                                   ),
@@ -270,7 +276,7 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
                       decoration: BoxDecoration(
                         color: vehicle.unpaidViolations > 0
                             ? Colors.red.withValues(alpha: 0.2)
-                            : Colors.green.withValues(alpha: 0.2),
+                            : AppTheme.successColor.withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
@@ -278,7 +284,7 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
                         style: TextStyle(
                           color: vehicle.unpaidViolations > 0
                               ? Colors.red
-                              : Colors.green,
+                              : AppTheme.successColor,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -291,7 +297,8 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
                 const SizedBox(height: 16),
                 if (vehicle.activeSession != null)
                   _buildActiveSessionCard(vehicle.activeSession!)
-                else if (vehicle.status == 'no_active_session' || vehicle.status == 'expired')
+                else if (vehicle.status == 'no_active_session' ||
+                    vehicle.status == 'expired')
                   _buildNoActiveSessionState(context, vehicle),
               ],
             ),
@@ -328,12 +335,18 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
             ],
           ),
           const SizedBox(height: 16),
-          _buildDetailRow('Overdue By', '${vehicle.overdueDurationMinutes} mins'),
+          _buildDetailRow(
+            'Overdue By',
+            '${vehicle.overdueDurationMinutes} mins',
+          ),
           const Divider(height: 24),
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text('Suggested Fine', style: TextStyle(color: Colors.grey)),
+              const Text(
+                'Suggested Fine',
+                style: TextStyle(color: Colors.grey),
+              ),
               Text(
                 'UGX ${vehicle.suggestedFine.toStringAsFixed(0)}',
                 style: TextStyle(
@@ -561,7 +574,7 @@ class _LicensePlateSearchScreenState extends State<LicensePlateSearchScreen> {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
                         content: Text('Session started successfully'),
-                        backgroundColor: Colors.green,
+                        backgroundColor: AppTheme.successColor,
                       ),
                     );
                     context.read<VehicleSearchProvider>().searchVehicle(

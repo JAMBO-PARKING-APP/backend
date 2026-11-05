@@ -120,7 +120,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
           _StatItem(
             label: 'Available',
             value: '${zone.availableSlots}',
-            color: Colors.green,
+            color: AppTheme.successColor,
           ),
         ],
       ),
@@ -184,9 +184,8 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
               Navigator.push(
                 context,
                 MaterialPageRoute(
-                  builder: (context) => NonAppUserSessionScreen(
-                    zoneId: zone.id,
-                  ),
+                  builder: (context) =>
+                      NonAppUserSessionScreen(zoneId: zone.id),
                 ),
               );
             },

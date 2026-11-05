@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:parking_officer_app/features/parking/models/parking_session_model.dart';
@@ -19,10 +21,32 @@ class SessionDetailScreen extends StatefulWidget {
 }
 
 class _SessionDetailScreenState extends State<SessionDetailScreen> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.session.status == 'active') {
+      _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+        if (mounted) setState(() {});
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final now = DateTime.now();
-    final isExpired = widget.session.plannedEndTime.isBefore(now);
+    final isExpired =
+        widget.session.status == 'expired' ||
+        (widget.session.status == 'active' &&
+            widget.session.plannedEndTime.isBefore(now));
+    final isActive = widget.session.status == 'active' && !isExpired;
     final remaining = widget.session.plannedEndTime.difference(now);
 
     return Scaffold(
@@ -34,29 +58,40 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           children: [
             _buildVehicleHeader(),
             const SizedBox(height: 24),
-            _buildInfoCard(context, isExpired, remaining),
+            _buildInfoCard(context, isActive, isExpired, remaining),
             const SizedBox(height: 24),
-            _buildDetailRow('Zone', widget.session.zoneName ?? 'N/A'),
-            _buildDetailRow('Slot', widget.session.slotCode ?? 'N/A'),
-            _buildDetailRow(
-              'Start Time',
-              DateFormat('MMM d, h:mm a').format(widget.session.startTime),
-            ),
-            _buildDetailRow(
-              'Planned End',
-              DateFormat('MMM d, h:mm a').format(widget.session.plannedEndTime),
-            ),
-            _buildDetailRow(
-              'Duration',
-              '${widget.session.durationMinutes} minutes',
-            ),
-            _buildDetailRow(
-              'Amount Due',
-              'UGX ${widget.session.amountDue.toStringAsFixed(0)}',
+            Card(
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 18),
+                child: Column(
+                  children: [
+                    _buildDetailRow('Zone', widget.session.zoneName ?? 'N/A'),
+                    _buildDetailRow('Slot', widget.session.slotCode ?? 'N/A'),
+                    _buildDetailRow(
+                      'Start Time',
+                      DateFormat(
+                        'MMM d, h:mm a',
+                      ).format(widget.session.startTime.toLocal()),
+                    ),
+                    _buildDetailRow(
+                      'Planned End',
+                      DateFormat(
+                        'MMM d, h:mm a',
+                      ).format(widget.session.plannedEndTime.toLocal()),
+                    ),
+                    _buildDetailRow(
+                      'Duration',
+                      '${widget.session.durationMinutes} minutes',
+                    ),
+                    _buildDetailRow(
+                      'Amount Due',
+                      'UGX ${widget.session.amountDue.toStringAsFixed(0)}',
+                    ),
+                  ],
+                ),
+              ),
             ),
             const SizedBox(height: 40),
-
-            if (!isExpired) const SizedBox(height: 16),
 
             ElevatedButton(
               onPressed: () {
@@ -90,8 +125,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: AppTheme.primaryColor.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(16),
+        color: AppTheme.primaryColor.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(22),
       ),
       child: Column(
         children: [
@@ -119,25 +154,31 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
 
   Widget _buildInfoCard(
     BuildContext context,
+    bool isActive,
     bool isExpired,
     Duration remaining,
   ) {
+    final statusColor = isActive
+        ? AppTheme.successColor
+        : isExpired
+        ? AppTheme.errorColor
+        : AppTheme.textSecondary;
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: isExpired ? Colors.red.shade50 : Colors.green.shade50,
+        color: statusColor.withValues(alpha: 0.1),
         borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: isExpired ? Colors.red.shade200 : Colors.green.shade200,
-        ),
+        border: Border.all(color: statusColor.withValues(alpha: 0.25)),
       ),
       child: Row(
         children: [
           Icon(
             isExpired
                 ? Icons.warning_amber_rounded
-                : Icons.check_circle_outline,
-            color: isExpired ? Colors.red : Colors.green,
+                : isActive
+                ? Icons.check_circle_outline
+                : Icons.history_rounded,
+            color: statusColor,
           ),
           const SizedBox(width: 12),
           Expanded(
@@ -145,21 +186,23 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  isExpired ? 'SESSION EXPIRED' : 'ACTIVE SESSION',
+                  isActive
+                      ? 'ACTIVE SESSION'
+                      : isExpired
+                      ? 'SESSION EXPIRED'
+                      : widget.session.status.toUpperCase(),
                   style: TextStyle(
                     fontWeight: FontWeight.bold,
-                    color: isExpired ? Colors.red : Colors.green,
+                    color: statusColor,
                   ),
                 ),
                 Text(
-                  isExpired
-                      ? 'Expired ${DateFormat('h:mm a').format(widget.session.plannedEndTime)}'
-                      : '${remaining.inMinutes} minutes remaining',
-                  style: TextStyle(
-                    color: isExpired
-                        ? Colors.red.shade700
-                        : Colors.green.shade700,
-                  ),
+                  isActive
+                      ? '${_formatRemaining(remaining)} remaining'
+                      : isExpired
+                      ? 'Expired ${DateFormat('h:mm a').format(widget.session.plannedEndTime.toLocal())}'
+                      : 'Ended ${DateFormat('h:mm a').format((widget.session.actualEndTime ?? widget.session.plannedEndTime).toLocal())}',
+                  style: TextStyle(color: statusColor),
                 ),
               ],
             ),
@@ -171,17 +214,32 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
 
   Widget _buildDetailRow(String label, String value) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 12),
+      padding: const EdgeInsets.symmetric(vertical: 16),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(label, style: const TextStyle(color: Colors.grey, fontSize: 16)),
+          Text(
+            label,
+            style: const TextStyle(color: AppTheme.textSecondary, fontSize: 14),
+          ),
           Text(
             value,
-            style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16),
+            style: const TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize: 14,
+              color: AppTheme.textPrimary,
+            ),
           ),
         ],
       ),
     );
+  }
+
+  String _formatRemaining(Duration remaining) {
+    if (remaining.isNegative) return '00:00:00';
+    final hours = remaining.inHours.toString().padLeft(2, '0');
+    final minutes = (remaining.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (remaining.inSeconds % 60).toString().padLeft(2, '0');
+    return '$hours:$minutes:$seconds';
   }
 }

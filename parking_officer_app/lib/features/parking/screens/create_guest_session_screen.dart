@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parking_officer_app/core/widgets/duration_knob.dart';
 import 'package:provider/provider.dart';
 import 'package:parking_officer_app/features/parking/models/zone_model.dart';
 import 'package:parking_officer_app/features/parking/providers/non_app_user_session_provider.dart';
@@ -57,7 +58,7 @@ class _GuestSessionFormState extends State<GuestSessionForm> {
   final _nameController = TextEditingController();
   final _phoneController = TextEditingController();
   Zone? _selectedZone;
-  double _durationHours = 1;
+  int _durationMinutes = 60;
 
   @override
   void initState() {
@@ -91,7 +92,9 @@ class _GuestSessionFormState extends State<GuestSessionForm> {
             (zone) => zone.id == widget.initialZoneId,
             orElse: () => provider.zones.first,
           );
-          _durationHours = _durationOptions(_selectedZone!).first;
+          _durationMinutes = _durationMinutes
+              .clamp(1, _maxDurationMinutes(_selectedZone!))
+              .toInt();
         }
 
         return Form(
@@ -99,7 +102,7 @@ class _GuestSessionFormState extends State<GuestSessionForm> {
           child: ListView(
             padding: const EdgeInsets.all(20),
             children: [
-              const Text(
+              Text(
                 'Enter the driver and vehicle details to start a parking session.',
                 style: TextStyle(fontSize: 15),
               ),
@@ -184,37 +187,47 @@ class _GuestSessionFormState extends State<GuestSessionForm> {
                     if (zone == null) return;
                     setState(() {
                       _selectedZone = zone;
-                      _durationHours = _durationOptions(zone).first;
+                      _durationMinutes = _durationMinutes
+                          .clamp(1, _maxDurationMinutes(zone))
+                          .toInt();
                     });
                   },
                   validator: (zone) =>
                       zone == null ? 'Select a parking zone' : null,
                 ),
                 const SizedBox(height: 14),
-                DropdownButtonFormField<double>(
-                  key: ValueKey('guest_duration_$_durationHours'),
-                  initialValue: _durationHours,
-                  decoration: const InputDecoration(
-                    labelText: 'Parking duration',
-                    border: OutlineInputBorder(),
-                    prefixIcon: Icon(Icons.schedule),
-                  ),
-                  items: _durationOptions(_selectedZone!)
-                      .map(
-                        (hours) => DropdownMenuItem(
-                          value: hours,
-                          child: Text(hours == 1 ? '1 hour' : '$hours hours'),
-                        ),
-                      )
-                      .toList(),
-                  onChanged: (hours) {
-                    if (hours != null) setState(() => _durationHours = hours);
+                Row(
+                  children: [
+                    const Icon(Icons.schedule_rounded),
+                    const SizedBox(width: 8),
+                    const Expanded(child: Text('Parking duration')),
+                    Text(
+                      _formatDuration(_durationMinutes),
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w800,
+                        color: Theme.of(context).colorScheme.primary,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                DurationKnob(
+                  minutes: _durationMinutes,
+                  maxMinutes: _maxDurationMinutes(_selectedZone!),
+                  onChanged: (minutes) {
+                    setState(() => _durationMinutes = minutes);
                   },
+                ),
+                Text(
+                  'Turn the dial clockwise to add time. Tap the center to '
+                  'enter minutes (1–'
+                  '${_maxDurationMinutes(_selectedZone!)}).',
+                  textAlign: TextAlign.center,
                 ),
                 if (_selectedZone!.hourlyRate > 0) ...[
                   const SizedBox(height: 12),
                   Text(
-                    'Estimated total: UGX ${_formatAmount(_selectedZone!.hourlyRate * _durationHours)}',
+                    'Estimated total: UGX ${_formatAmount(_selectedZone!.hourlyRate * _durationMinutes / 60)}',
                     textAlign: TextAlign.right,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -262,26 +275,23 @@ class _GuestSessionFormState extends State<GuestSessionForm> {
       driverName: _nameController.text,
       driverPhone: _phoneController.text,
       zoneId: _selectedZone!.id,
-      durationHours: _durationHours,
+      durationHours: _durationMinutes / 60,
     );
     if (created && mounted) {
       widget.onSessionCreated(provider.session!);
     }
   }
 
-  List<double> _durationOptions(Zone zone) {
-    final maxHours = zone.maxDurationHours > 0 ? zone.maxDurationHours : 24;
-    final options = [
-      1.0,
-      2.0,
-      3.0,
-      4.0,
-      8.0,
-      12.0,
-      24.0,
-    ].where((hours) => hours <= maxHours).toList();
-    return options.isEmpty ? [1.0] : options;
-  }
-
   String _formatAmount(double amount) => amount.toStringAsFixed(2);
+
+  int _maxDurationMinutes(Zone zone) =>
+      (zone.maxDurationHours * 60).round().clamp(1, 360).toInt();
+
+  String _formatDuration(int minutes) {
+    final hours = minutes ~/ 60;
+    final remainder = minutes % 60;
+    if (hours == 0) return '$remainder minutes';
+    if (remainder == 0) return '$hours ${hours == 1 ? 'hour' : 'hours'}';
+    return '$hours hr $remainder min';
+  }
 }

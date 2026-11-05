@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:parking_officer_app/core/app_theme.dart';
 import 'package:parking_officer_app/features/enforcement/providers/officer_provider.dart';
 
 class QRScanHistoryScreen extends StatefulWidget {
@@ -172,17 +173,21 @@ class _QRScanHistoryScreenState extends State<QRScanHistoryScreen> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
+                  color: AppTheme.successColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.check_circle, color: Colors.green, size: 16),
+                    Icon(
+                      Icons.check_circle,
+                      color: AppTheme.successColor,
+                      size: 16,
+                    ),
                     const SizedBox(width: 8),
                     const Text(
                       'Session Ended',
                       style: TextStyle(
-                        color: Colors.green,
+                        color: AppTheme.successColor,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),
@@ -200,7 +205,7 @@ class _QRScanHistoryScreenState extends State<QRScanHistoryScreen> {
   Color _getStatusColor(String status) {
     switch (status.toLowerCase()) {
       case 'valid':
-        return Colors.green;
+        return AppTheme.successColor;
       case 'expired':
         return Colors.orange;
       case 'already_ended':

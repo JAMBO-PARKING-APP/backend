@@ -1,13 +1,11 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:parking_officer_app/core/analytics_service.dart';
 import 'package:parking_officer_app/core/app_theme.dart';
 import 'package:parking_officer_app/core/fcm_service.dart';
-import 'package:parking_officer_app/core/startup_permission_service.dart';
 import 'package:parking_officer_app/features/auth/providers/auth_provider.dart';
 import 'package:parking_officer_app/features/auth/screens/login_screen.dart';
 import 'package:parking_officer_app/features/parking/providers/zone_provider.dart';
@@ -98,11 +96,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
   }
 
   Future<void> _initialize() async {
-    try {
-      await StartupPermissionService.requestOnFirstLaunch(context);
-    } on PlatformException catch (error) {
-      debugPrint('Startup permission setup failed: $error');
-    }
     if (mounted) {
       await context.read<AuthProvider>().checkAuth();
     }

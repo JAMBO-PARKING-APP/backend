@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
+import 'package:parking_officer_app/core/app_theme.dart';
 import 'package:parking_officer_app/features/parking/providers/non_app_user_session_provider.dart';
 import 'package:parking_officer_app/features/parking/screens/create_guest_session_screen.dart';
 import 'package:webview_flutter/webview_flutter.dart';
@@ -89,7 +90,7 @@ class _NonAppUserSessionViewState extends State<_NonAppUserSessionView> {
                 const SizedBox(height: 20),
                 const _StatusBanner(
                   text: 'Payment confirmed. The guest session is active.',
-                  color: Colors.green,
+                  color: AppTheme.successColor,
                   icon: Icons.check_circle,
                 ),
               ] else ...[

@@ -79,168 +79,174 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: Consumer<AuthProvider>(
-        builder: (context, auth, _) {
-          return Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24.0),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Center(
-                    child: Image.asset(
-                      'assets/images/logo.png',
-                      width: 120,
-                      height: 120,
-                      fit: BoxFit.contain,
-                      errorBuilder: (context, error, stackTrace) => const Icon(
-                        Icons.admin_panel_settings,
-                        size: 80,
-                        color: AppTheme.primaryColor,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'Space Officer',
-                    style: Theme.of(context).textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.bold,
-                      color: AppTheme.primaryColor,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 8),
-                  const Text(
-                    'Authorized Personnel Only',
-                    style: TextStyle(color: Colors.grey),
-                    textAlign: TextAlign.center,
-                  ),
-                  const SizedBox(height: 48),
-
-                  Container(
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [AppTheme.primaryDark, AppTheme.primaryColor],
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+          ),
+        ),
+        child: SafeArea(
+          child: Consumer<AuthProvider>(
+            builder: (context, auth, _) => Center(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.all(20),
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 440),
+                  child: Container(
+                    padding: const EdgeInsets.all(24),
                     decoration: BoxDecoration(
-                      color: Colors.grey.shade100,
-                      borderRadius: BorderRadius.circular(16),
-                    ),
-                    child: CountryCodePicker(
-                      onChanged: (code) =>
-                          setState(() => _countryCode = code.dialCode!),
-                      initialSelection: 'KE',
-                      favorite: const ['KE', 'UG', 'TZ', 'NG'],
-                      showCountryOnly: false,
-                      showOnlyCountryWhenClosed: false,
-                      alignLeft: true,
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  TextField(
-                    controller: _phoneController,
-                    focusNode: _phoneFocusNode,
-                    decoration: InputDecoration(
-                      labelText: 'Phone Number',
-                      prefixIcon: const Icon(Icons.phone),
-                      prefixText: '$_countryCode ',
-                      hintText: '7XX XXX XXX',
-                      errorText:
-                          !_phoneFocusNode.hasFocus &&
-                              _phoneController.text.isNotEmpty &&
-                              !RegExp(
-                                r'^[0-9]{9}$',
-                              ).hasMatch(_phoneController.text)
-                          ? 'Enter 9 digits'
-                          : null,
-                      // Using global input theme
-
-                    ),
-                    keyboardType: TextInputType.phone,
-                    onChanged: (_) => setState(() {}),
-                  ),
-                  const SizedBox(height: 16),
-
-                  TextField(
-                    controller: _passwordController,
-                    decoration: InputDecoration(
-                      labelText: 'Password',
-                      prefixIcon: const Icon(Icons.lock),
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility
-                              : Icons.visibility_off,
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: AppTheme.borderColor),
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppTheme.primaryDark.withValues(alpha: 0.12),
+                          blurRadius: 28,
+                          offset: const Offset(0, 12),
                         ),
-                        onPressed: () => setState(
-                          () => _obscurePassword = !_obscurePassword,
+                      ],
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Center(
+                          child: Image.asset(
+                            'assets/images/logo.png',
+                            width: 280,
+                            height: 76,
+                            fit: BoxFit.cover,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(
+                                  Icons.admin_panel_settings,
+                                  size: 72,
+                                  color: AppTheme.primaryDark,
+                                ),
+                          ),
                         ),
-                      ),
-                      // Using global input theme
-
-                    ),
-                    obscureText: _obscurePassword,
-                  ),
-                  const SizedBox(height: 32),
-
-                  ElevatedButton(
-                    onPressed: auth.status == AuthStatus.authenticating
-                        ? null
-                        : _login,
-                    style: ElevatedButton.styleFrom(
-                      padding: const EdgeInsets.symmetric(vertical: 16),
-                      backgroundColor: AppTheme.primaryColor,
-                      disabledBackgroundColor: Colors.grey[300],
-                    ),
-                    child: auth.status == AuthStatus.authenticating
-                        ? const SizedBox(
-                            height: 20,
-                            width: 20,
-                            child: CircularProgressIndicator(
-                              valueColor: AlwaysStoppedAnimation<Color>(
-                                Colors.white,
+                        const SizedBox(height: 14),
+                        Text(
+                          'Space Officer',
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(
+                                fontWeight: FontWeight.w800,
+                                color: AppTheme.primaryDark,
                               ),
-                              strokeWidth: 2,
-                            ),
-                          )
-                        : const Text(
-                            'LOG IN',
-                            style: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 6),
+                        const Text(
+                          'Authorized personnel only',
+                          style: TextStyle(color: AppTheme.textSecondary),
+                          textAlign: TextAlign.center,
+                        ),
+                        const SizedBox(height: 28),
+                        Container(
+                          decoration: BoxDecoration(
+                            color: AppTheme.surfaceColor,
+                            borderRadius: BorderRadius.circular(18),
+                            border: Border.all(color: AppTheme.borderColor),
+                          ),
+                          child: CountryCodePicker(
+                            onChanged: (code) =>
+                                setState(() => _countryCode = code.dialCode!),
+                            initialSelection: 'UG',
+                            favorite: const ['UG', 'KE', 'TZ', 'NG'],
+                            showCountryOnly: false,
+                            showOnlyCountryWhenClosed: false,
+                            alignLeft: true,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
                             ),
                           ),
-                  ),
-
-                  const SizedBox(height: 16),
-
-                  if (auth.status == AuthStatus.authenticating)
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: Colors.blue.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                        border: Border.all(color: Colors.blue),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(Icons.info, color: Colors.blue, size: 20),
-                          SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              'Connecting to server...',
-                              style: TextStyle(
-                                color: Colors.blue,
-                                fontSize: 12,
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _phoneController,
+                          focusNode: _phoneFocusNode,
+                          decoration: InputDecoration(
+                            labelText: 'Phone number',
+                            prefixIcon: const Icon(Icons.phone_rounded),
+                            hintText: '7XX XXX XXX',
+                            errorText:
+                                !_phoneFocusNode.hasFocus &&
+                                    _phoneController.text.isNotEmpty &&
+                                    !RegExp(
+                                      r'^[0-9]{9}$',
+                                    ).hasMatch(_phoneController.text)
+                                ? 'Enter 9 digits'
+                                : null,
+                          ),
+                          keyboardType: TextInputType.phone,
+                          onChanged: (_) => setState(() {}),
+                        ),
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: _passwordController,
+                          decoration: InputDecoration(
+                            labelText: 'Password',
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
+                            suffixIcon: IconButton(
+                              icon: Icon(
+                                _obscurePassword
+                                    ? Icons.visibility
+                                    : Icons.visibility_off,
+                              ),
+                              onPressed: () => setState(
+                                () => _obscurePassword = !_obscurePassword,
                               ),
                             ),
+                          ),
+                          obscureText: _obscurePassword,
+                        ),
+                        const SizedBox(height: 22),
+                        ElevatedButton(
+                          onPressed: auth.status == AuthStatus.authenticating
+                              ? null
+                              : _login,
+                          child: auth.status == AuthStatus.authenticating
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                  ),
+                                )
+                              : const Text('LOG IN'),
+                        ),
+                        if (auth.status == AuthStatus.authenticating) ...[
+                          const SizedBox(height: 14),
+                          const Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                              SizedBox(width: 10),
+                              Text(
+                                'Connecting to server…',
+                                style: TextStyle(
+                                  color: AppTheme.textSecondary,
+                                  fontSize: 12,
+                                ),
+                              ),
+                            ],
                           ),
                         ],
-                      ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
-          );
-        },
+          ),
+        ),
       ),
     );
   }

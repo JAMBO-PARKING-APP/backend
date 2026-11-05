@@ -203,14 +203,14 @@ class _SessionCard extends StatelessWidget {
                           ? Colors.red.withValues(alpha: 0.1)
                           : isExpiringSoon
                           ? Colors.orange.withValues(alpha: 0.1)
-                          : Colors.green.withValues(alpha: 0.1),
+                          : AppTheme.successColor.withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                       border: Border.all(
                         color: isExpired
                             ? Colors.red
                             : isExpiringSoon
                             ? Colors.orange
-                            : Colors.green,
+                            : AppTheme.successColor,
                       ),
                     ),
                     child: Text(
@@ -220,7 +220,7 @@ class _SessionCard extends StatelessWidget {
                             ? Colors.red
                             : isExpiringSoon
                             ? Colors.orange
-                            : Colors.green,
+                            : AppTheme.successColor,
                         fontWeight: FontWeight.bold,
                         fontSize: 11,
                       ),
