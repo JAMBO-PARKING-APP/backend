@@ -7,15 +7,6 @@ class LanguageSelectionScreen extends StatelessWidget {
 
   final bool allowBack;
 
-  static const _languages = <String, String>{
-    'en': 'English',
-    'fr': 'Français',
-    'de': 'Deutsch',
-    'sw': 'Kiswahili',
-    'es': 'Español',
-    'ar': 'العربية',
-  };
-
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
@@ -32,7 +23,7 @@ class LanguageSelectionScreen extends StatelessWidget {
             const SizedBox(height: 8),
             const Text('You can change this later from your profile.'),
             const SizedBox(height: 16),
-            ..._languages.entries.map(
+            ...SettingsProvider.languageNames.entries.map(
               (entry) => Card(
                 child: RadioListTile<String>(
                   value: entry.key,

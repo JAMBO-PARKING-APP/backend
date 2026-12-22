@@ -31,6 +31,7 @@ urlpatterns = [
     path('payments/methods/', payments_views.PaymentMethodsListAPIView.as_view(), name='payment-methods'),
     path('payments/methods/<uuid:pk>/set-default/', payments_views.SetDefaultPaymentMethodAPIView.as_view(), 
          name='set-default-payment-method'),
+    path('payments/methods/<uuid:pk>/', payments_views.RemovePaymentMethodAPIView.as_view(), name='remove-payment-method'),
     path('zones/', parking_views.ZoneListAPIView.as_view(), name='zone-list'),
     path('zones/<uuid:pk>/', parking_views.ZoneDetailAPIView.as_view(), name='zone-detail'),
     path('zones/<int:zone_id>/availability/', parking_views.ZoneAvailabilityAPIView.as_view(), name='zone-availability'),

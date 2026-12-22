@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Invoice {{ invoice.invoice_number }}</title>
+  <style>
+    body { color: #183047; font: 16px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; margin: 0; padding: 32px; }
+    main { margin: 0 auto; max-width: 720px; }
+    h1 { color: #12324a; margin-bottom: 4px; }
+    .muted { color: #607284; }
+    dl { border-top: 1px solid #d9e2e9; margin-top: 24px; }
+    dl div { border-bottom: 1px solid #d9e2e9; display: flex; justify-content: space-between; gap: 24px; padding: 14px 0; }
+    dt { color: #607284; }
+    dd { font-weight: 600; margin: 0; text-align: right; }
+    .total { font-size: 1.25rem; }
+    @media print { body { padding: 0; } }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Parking invoice</h1>
+    <p class="muted">{{ invoice.invoice_number }} · {{ transaction.created_at|date:"j M Y, H:i" }}</p>
+    <dl>
+      <div><dt>Status</dt><dd>{{ transaction.status|title }}</dd></div>
+      <div><dt>Parking zone</dt><dd>{{ zone_name }}</dd></div>
+      <div><dt>Vehicle</dt><dd>{{ vehicle_plate }}</dd></div>
+      {% if session %}
+        <div><dt>Started</dt><dd>{{ session.start_time|date:"j M Y, H:i" }}</dd></div>
+        {% if session.actual_end_time %}<div><dt>Ended</dt><dd>{{ session.actual_end_time|date:"j M Y, H:i" }}</dd></div>{% endif %}
+      {% elif reservation %}
+        <div><dt>Reserved from</dt><dd>{{ reservation.reserved_from|date:"j M Y, H:i" }}</dd></div>
+        <div><dt>Reserved until</dt><dd>{{ reservation.reserved_until|date:"j M Y, H:i" }}</dd></div>
+      {% endif %}
+      <div class="total"><dt>Total paid</dt><dd>{{ currency_symbol }} {{ transaction.amount }}</dd></div>
+      <div><dt>Reference</dt><dd>{{ transaction.id }}</dd></div>
+    </dl>
+  </main>
+</body>
+</html>

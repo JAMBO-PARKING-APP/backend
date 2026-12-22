@@ -12,14 +12,17 @@ class ZoneDetailSerializer(serializers.ModelSerializer):
     occupied_slots = serializers.SerializerMethodField()
     occupancy_rate = serializers.SerializerMethodField()
     capacity = serializers.SerializerMethodField()
+    currency = serializers.SerializerMethodField()
+    currency_symbol = serializers.SerializerMethodField()
     slots = ParkingSlotSerializer(many=True, read_only=True)
     
     class Meta:
         model = Zone
-        fields = ['id', 'name', 'description', 'hourly_rate', 'max_duration_hours',
+        fields = ['id', 'name', 'code', 'description', 'hourly_rate', 'max_duration_hours',
                   'total_slots', 'capacity', 'available_slots', 'occupied_slots', 'occupancy_rate',
                   'latitude', 'longitude', 'radius_meters', 'zone_image', 'diagram_image',
-                  'diagram_width', 'diagram_height', 'slots', 'created_at']
+                  'diagram_width', 'diagram_height', 'slots', 'created_at',
+                  'zone_type', 'supports_reservations', 'currency', 'currency_symbol']
     
     def get_available_slots(self, obj):
         return getattr(obj, 'annotated_available_slots', obj.available_slots)
@@ -30,6 +33,12 @@ class ZoneDetailSerializer(serializers.ModelSerializer):
     def get_capacity(self, obj):
         return getattr(obj, 'annotated_capacity', obj.capacity)
     
+    def get_currency(self, obj):
+        return obj.country.currency if obj.country_id and obj.country else 'UGX'
+
+    def get_currency_symbol(self, obj):
+        return obj.country.currency_symbol if obj.country_id and obj.country else 'UGX'
+
     def get_occupancy_rate(self, obj):
         capacity = getattr(obj, 'annotated_capacity', obj.capacity)
         occupied = getattr(obj, 'annotated_active_sessions', obj.occupied_slots)
@@ -43,12 +52,15 @@ class ZoneListSerializer(serializers.ModelSerializer):
     occupancy_rate = serializers.SerializerMethodField()
     capacity = serializers.SerializerMethodField()
     distance = serializers.SerializerMethodField()
+    currency = serializers.SerializerMethodField()
+    currency_symbol = serializers.SerializerMethodField()
     
     class Meta:
         model = Zone
-        fields = ['id', 'name', 'description', 'hourly_rate', 'max_duration_hours',
+        fields = ['id', 'name', 'code', 'description', 'hourly_rate', 'max_duration_hours',
                   'total_slots', 'capacity', 'available_slots', 'occupied_slots', 'occupancy_rate', 'latitude', 
-                  'longitude', 'radius_meters', 'zone_image', 'distance', 'created_at']
+                  'longitude', 'radius_meters', 'zone_image', 'distance', 'created_at',
+                  'zone_type', 'supports_reservations', 'currency', 'currency_symbol']
     
     def get_available_slots(self, obj):
         return getattr(obj, 'annotated_available_slots', obj.available_slots)
@@ -59,6 +71,12 @@ class ZoneListSerializer(serializers.ModelSerializer):
     def get_capacity(self, obj):
         return getattr(obj, 'annotated_capacity', obj.capacity)
     
+    def get_currency(self, obj):
+        return obj.country.currency if obj.country_id and obj.country else 'UGX'
+
+    def get_currency_symbol(self, obj):
+        return obj.country.currency_symbol if obj.country_id and obj.country else 'UGX'
+
     def get_occupancy_rate(self, obj):
         capacity = getattr(obj, 'annotated_capacity', obj.capacity)
         occupied = getattr(obj, 'annotated_active_sessions', obj.occupied_slots)
@@ -72,6 +90,8 @@ class ZoneListSerializer(serializers.ModelSerializer):
 class ParkingSessionSerializer(serializers.ModelSerializer):
     zone_name = serializers.CharField(source='zone.name', read_only=True)
     hourly_rate = serializers.DecimalField(source='zone.hourly_rate', max_digits=12, decimal_places=2, read_only=True)
+    currency = serializers.SerializerMethodField()
+    currency_symbol = serializers.SerializerMethodField()
     vehicle_plate = serializers.CharField(source='vehicle.license_plate', read_only=True)
     slot_code = serializers.CharField(source='parking_slot.slot_code', read_only=True)
     slot_type = serializers.CharField(source='parking_slot.slot_type', read_only=True)
@@ -81,8 +101,15 @@ class ParkingSessionSerializer(serializers.ModelSerializer):
         model = ParkingSession
         fields = ['id', 'vehicle_plate', 'zone_name', 'hourly_rate', 'slot_code', 'slot_type', 
                   'start_time', 'planned_end_time', 'actual_end_time', 'duration_minutes',
-                  'status', 'is_overdue', 'estimated_cost', 'final_cost', 'qr_code_data', 'can_extend', 'auto_extend_enabled', 'created_at']
+                  'status', 'is_overdue', 'estimated_cost', 'final_cost', 'qr_code_data',
+                  'can_extend', 'auto_extend_enabled', 'created_at', 'currency', 'currency_symbol']
         read_only_fields = ['id', 'start_time', 'created_at', 'can_extend']
+
+    def get_currency(self, obj):
+        return obj.zone.country.currency if obj.zone.country_id and obj.zone.country else 'UGX'
+
+    def get_currency_symbol(self, obj):
+        return obj.zone.country.currency_symbol if obj.zone.country_id and obj.zone.country else 'UGX'
 
 class StartParkingSerializer(serializers.Serializer):
     vehicle_id = serializers.UUIDField()
@@ -99,12 +126,20 @@ class ReservationSerializer(serializers.ModelSerializer):
     vehicle_plate = serializers.CharField(source='vehicle.license_plate', read_only=True)
     start_time = serializers.DateTimeField(source='reserved_from', read_only=True)
     end_time = serializers.DateTimeField(source='reserved_until', read_only=True)
+    currency = serializers.SerializerMethodField()
+    currency_symbol = serializers.SerializerMethodField()
     
     class Meta:
         model = Reservation
         fields = ['id', 'vehicle_plate', 'zone_name', 'start_time', 'end_time', 
-                  'status', 'cost', 'payment_reference', 'created_at']
+                  'status', 'cost', 'payment_reference', 'created_at', 'currency', 'currency_symbol']
         read_only_fields = ['id', 'created_at', 'status', 'cost', 'payment_reference']
+
+    def get_currency(self, obj):
+        return obj.zone.country.currency if obj.zone.country_id and obj.zone.country else 'UGX'
+
+    def get_currency_symbol(self, obj):
+        return obj.zone.country.currency_symbol if obj.zone.country_id and obj.zone.country else 'UGX'
 
 class CreateReservationSerializer(serializers.Serializer):
     vehicle_id = serializers.UUIDField()

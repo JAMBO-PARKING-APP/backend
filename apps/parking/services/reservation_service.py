@@ -13,6 +13,32 @@ from apps.notifications.notification_triggers import notify_reservation_confirme
 
 logger = logging.getLogger(__name__)
 
+
+def _charge_wallet(user, amount: Decimal) -> None:
+    if user.country_id:
+        from apps.accounts.models import Wallet
+
+        wallet, _ = Wallet.all_objects.select_for_update().get_or_create(
+            user=user,
+            country_id=user.country_id,
+        )
+        if wallet.balance < amount:
+            raise ValueError("Insufficient wallet balance for this reservation.")
+        wallet.balance -= amount
+        wallet.save(update_fields=['balance'])
+        user.clear_wallet_cache()
+        return
+
+    from apps.accounts.models import User
+
+    locked_user = User.objects.select_for_update().get(pk=user.pk)
+    if locked_user.wallet_balance_legacy < amount:
+        raise ValueError("Insufficient wallet balance for this reservation.")
+    locked_user.wallet_balance_legacy -= amount
+    locked_user.save(update_fields=['wallet_balance_legacy'])
+    user.wallet_balance_legacy = locked_user.wallet_balance_legacy
+
+
 class ReservationService:
     @staticmethod
     def check_availability(zone: Zone, start_time: timezone.datetime, end_time: timezone.datetime) -> bool:
@@ -60,6 +86,11 @@ class ReservationService:
         If confirm_immediately is True and payment_method is 'wallet', 
         it performs the payment and confirms the reservation atomically.
         """
+        if not zone.is_reservable:
+            raise ValueError(
+                "Reservations are only available at participating private and event zones."
+            )
+
         parking_slot = ParkingSlot.objects.filter(
             zone=zone,
             status=SlotStatus.AVAILABLE
@@ -71,9 +102,6 @@ class ReservationService:
             
             _ = Zone.objects.select_for_update().get(id=zone.id)
             
-        if not zone.supports_reservations:
-            raise ValueError(f"Zone {zone.name} does not support reservations.")
-
         duration_seconds = (end_time - start_time).total_seconds()
         duration_hours = Decimal(str(duration_seconds / 3600))
         if duration_hours < Decimal('0.25'):
@@ -99,17 +127,7 @@ class ReservationService:
 
         if confirm_immediately and payment_method == 'wallet':
             user = vehicle.user
-            country = user.country
-            
-            from django.db.models import F
-            if country:
-                from apps.accounts.models import Wallet
-                wallet, _ = Wallet.objects.get_or_create(user=user, country=country)
-                wallet.balance = F('balance') - total_cost
-                wallet.save(update_fields=['balance'])
-            else:
-                user.wallet_balance_legacy = F('wallet_balance_legacy') - total_cost
-                user.save(update_fields=['wallet_balance_legacy'])
+            _charge_wallet(user, total_cost)
             
             WalletTransaction.objects.create(
                 user=user,
@@ -153,18 +171,9 @@ class ReservationService:
             raise ValueError("Reservation is not pending payment")
 
         user = reservation.vehicle.user
-        country = user.country
 
         if payment_method == 'wallet':
-            from django.db.models import F
-            if country:
-                from apps.accounts.models import Wallet
-                wallet, _ = Wallet.objects.get_or_create(user=user, country=country)
-                wallet.balance = F('balance') - reservation.cost
-                wallet.save(update_fields=['balance'])
-            else:
-                user.wallet_balance_legacy = F('wallet_balance_legacy') - reservation.cost
-                user.save(update_fields=['wallet_balance_legacy'])
+            _charge_wallet(user, reservation.cost)
             
             WalletTransaction.objects.create(
                 user=user,

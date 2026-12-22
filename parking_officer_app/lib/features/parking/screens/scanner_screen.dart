@@ -215,7 +215,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                 ),
               ),
               const Text(
-                'Scan Result',
+                'Scan result',
                 style: TextStyle(fontSize: 22, fontWeight: FontWeight.bold),
                 textAlign: TextAlign.center,
               ),
@@ -249,7 +249,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                       style: OutlinedButton.styleFrom(
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: const Text('RESCAN'),
+                      child: const Text('Scan another'),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -263,7 +263,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                         backgroundColor: AppTheme.primaryColor,
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: const Text('VERIFY'),
+                      child: const Text('Verify pass'),
                     ),
                   ),
                 ],
@@ -278,7 +278,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                   backgroundColor: AppTheme.errorColor,
                   padding: const EdgeInsets.symmetric(vertical: 16),
                 ),
-                child: const Text('ISSUE VIOLATION'),
+                child: const Text('Issue violation'),
               ),
             ],
           ),
@@ -447,35 +447,71 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   Widget _buildManualEntry() {
-    return Padding(
-      padding: const EdgeInsets.all(24.0),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          TextField(
-            controller: _manualPlateController,
-            decoration: InputDecoration(
-              labelText: 'Enter License Plate',
-              hintText: 'e.g. UBK 123X',
-              prefixIcon: const Icon(Icons.directions_car),
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(20),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Container(
+            padding: const EdgeInsets.all(22),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppTheme.borderColor),
             ),
-            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-            textAlign: TextAlign.center,
-            textCapitalization: TextCapitalization.characters,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Container(
+                  width: 56,
+                  height: 56,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: AppTheme.accentSoft,
+                    borderRadius: BorderRadius.circular(18),
+                  ),
+                  child: const Icon(
+                    Icons.directions_car_rounded,
+                    color: AppTheme.primaryColor,
+                    size: 28,
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Look up a vehicle',
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  'Enter the registration plate to review its parking status.',
+                  style: Theme.of(context).textTheme.bodyMedium,
+                ),
+                const SizedBox(height: 20),
+                TextField(
+                  controller: _manualPlateController,
+                  decoration: const InputDecoration(
+                    labelText: 'Vehicle plate',
+                    hintText: 'e.g. UBK 123X',
+                    prefixIcon: Icon(Icons.pin_outlined),
+                  ),
+                  style: const TextStyle(
+                    fontSize: 18,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                  textCapitalization: TextCapitalization.characters,
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton.icon(
+                  onPressed: _submitManualPlate,
+                  icon: const Icon(Icons.search_rounded),
+                  label: const Text('Continue'),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 32),
-          ElevatedButton(
-            onPressed: _submitManualPlate,
-            style: ElevatedButton.styleFrom(
-              minimumSize: const Size(double.infinity, 56),
-              backgroundColor: AppTheme.primaryColor,
-            ),
-            child: const Text(
-              'CHECK STATUS',
-              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
@@ -566,16 +602,16 @@ class _ScannerScreenState extends State<ScannerScreen>
         decoration: BoxDecoration(
           border: Border(
             top: top != null
-                ? const BorderSide(color: AppTheme.primaryColor, width: 4)
+                ? const BorderSide(color: AppTheme.accentColor, width: 4)
                 : BorderSide.none,
             left: left != null
-                ? const BorderSide(color: AppTheme.primaryColor, width: 4)
+                ? const BorderSide(color: AppTheme.accentColor, width: 4)
                 : BorderSide.none,
             right: left == null
-                ? const BorderSide(color: AppTheme.primaryColor, width: 4)
+                ? const BorderSide(color: AppTheme.accentColor, width: 4)
                 : BorderSide.none,
             bottom: top == null
-                ? const BorderSide(color: AppTheme.primaryColor, width: 4)
+                ? const BorderSide(color: AppTheme.accentColor, width: 4)
                 : BorderSide.none,
           ),
         ),

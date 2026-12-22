@@ -4,8 +4,13 @@ import 'package:parking_user_app/features/parking/models/zone_model.dart';
 class ZoneService {
   final ApiClient _apiClient = ApiClient();
 
-  Future<List<Zone>> getZones() async {
-    final response = await _apiClient.get('user/zones/');
+  Future<List<Zone>> getZones({String? search}) async {
+    final response = await _apiClient.get(
+      'user/zones/',
+      queryParameters: search == null || search.trim().isEmpty
+          ? null
+          : {'search': search.trim()},
+    );
     final dynamic payload = response.data;
     final List<dynamic> data;
     if (payload is List) {
@@ -20,6 +25,8 @@ class ZoneService {
         .map((zone) => Zone.fromJson(zone.cast<String, dynamic>()))
         .toList(growable: false);
   }
+
+  Future<List<Zone>> searchZones(String query) => getZones(search: query);
 
   Future<Zone?> getZoneDetail(String zoneId) async {
     final response = await _apiClient.get('user/zones/$zoneId/');

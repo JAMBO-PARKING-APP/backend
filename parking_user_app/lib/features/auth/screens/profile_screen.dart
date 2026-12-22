@@ -48,7 +48,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
-    final vehicles = context.watch<VehicleProvider>().vehicles;
+    final vehicleProvider = context.watch<VehicleProvider>();
+    final vehicles = vehicleProvider.vehicles;
     final user = auth.user;
 
     return Scaffold(
@@ -59,9 +60,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              color: Colors.white,
+              gradient: const LinearGradient(
+                colors: [AppTheme.primaryDark, AppTheme.primaryColor],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               borderRadius: BorderRadius.circular(28),
-              border: Border.all(color: AppTheme.borderColor),
+              boxShadow: [
+                BoxShadow(
+                  color: AppTheme.primaryDark.withValues(alpha: 0.12),
+                  blurRadius: 22,
+                  offset: const Offset(0, 10),
+                ),
+              ],
             ),
             child: Row(
               children: [
@@ -71,7 +82,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       CircleAvatar(
                         radius: 36,
-                        backgroundColor: AppTheme.primaryColor,
+                        backgroundColor: Colors.white,
                         backgroundImage:
                             (user?.profilePhoto != null &&
                                 user!.profilePhoto!.isNotEmpty)
@@ -86,7 +97,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                         : 'U')
                                     .toUpperCase(),
                                 style: const TextStyle(
-                                  color: Colors.white,
+                                  color: AppTheme.primaryColor,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 24,
                                 ),
@@ -99,7 +110,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: const BoxDecoration(
-                            color: AppTheme.primaryDark,
+                            color: AppTheme.accentColor,
                             shape: BoxShape.circle,
                           ),
                           child: _isUploadingProfilePic
@@ -128,16 +139,54 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       Text(
                         user?.fullName ?? 'User',
-                        style: Theme.of(context).textTheme.titleLarge,
+                        style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                       const SizedBox(height: 4),
-                      Text(user?.phone ?? ''),
-                      if ((user?.email ?? '').isNotEmpty) Text(user!.email!),
+                      Text(
+                        user?.phone ?? '',
+                        style: const TextStyle(color: Colors.white70),
+                      ),
+                      if ((user?.email ?? '').isNotEmpty)
+                        Text(
+                          user!.email!,
+                          style: const TextStyle(color: Colors.white70),
+                        ),
                     ],
                   ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              Expanded(
+                child: _ProfileSummaryTile(
+                  icon: Icons.directions_car_rounded,
+                  label: 'Saved vehicles',
+                  value: '${vehicles.length}',
+                  tint: const Color(0xFFE8F1F7),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _ProfileSummaryTile(
+                  icon: user?.isPhoneVerified == true
+                      ? Icons.verified_user_rounded
+                      : Icons.phone_android_rounded,
+                  label: 'Phone status',
+                  value: user?.isPhoneVerified == true
+                      ? 'Verified'
+                      : 'Not verified',
+                  tint: user?.isPhoneVerified == true
+                      ? const Color(0xFFE8F5EF)
+                      : AppTheme.accentSoft,
+                ),
+              ),
+            ],
           ),
           const SizedBox(height: 18),
           _ProfileCard(
@@ -153,12 +202,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         .where((c) => c.isActive)
                         .toList();
                     if (sortedCountries.isEmpty) return const SizedBox.shrink();
+                    final zoneProvider = context.read<ZoneProvider>();
+                    final sessionProvider = context
+                        .read<ParkingSessionProvider>();
+                    final reservationProvider = context
+                        .read<ReservationProvider>();
+                    final walletProvider = context.read<WalletProvider>();
+                    final notificationProvider = context
+                        .read<NotificationProvider>();
+                    final messenger = ScaffoldMessenger.of(context);
 
                     return DropdownButtonFormField<String>(
                       decoration: const InputDecoration(
                         labelText: 'Active Country/Region',
                       ),
-                      value: _selectedCountryCode,
+                      initialValue: _selectedCountryCode,
                       items: sortedCountries
                           .map(
                             (c) => DropdownMenuItem(
@@ -175,18 +233,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           );
                           if (!mounted) return;
 
-                          // Refresh all app state for new country context
-                          context.read<ZoneProvider>().fetchZones();
-                          context
-                              .read<ParkingSessionProvider>()
-                              .fetchSessions();
-                          context
-                              .read<ReservationProvider>()
-                              .fetchReservations();
-                          context.read<WalletProvider>().loadWallet();
-                          context.read<NotificationProvider>().fetchAll();
+                          zoneProvider.fetchZones();
+                          sessionProvider.fetchSessions();
+                          reservationProvider.fetchReservations();
+                          walletProvider.loadWallet();
+                          notificationProvider.fetchAll();
 
-                          ScaffoldMessenger.of(context).showSnackBar(
+                          messenger.showSnackBar(
                             const SnackBar(
                               content: Text('App region updated securely.'),
                             ),
@@ -213,7 +266,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       );
                     },
                     icon: const Icon(Icons.translate_rounded),
-                    label: const Text('Change language'),
+                    label: const Text('Choose app language'),
                   ),
                 ),
               ],
@@ -222,26 +275,76 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 18),
           _ProfileCard(
             title: 'My vehicles',
-            action: TextButton(
+            action: FilledButton.tonalIcon(
               onPressed: _openAddVehicleSheet,
-              child: const Text('Add vehicle'),
+              icon: const Icon(Icons.add_rounded, size: 18),
+              label: const Text('Add'),
             ),
-            child: vehicles.isEmpty
-                ? const Text('No vehicles added yet.')
+            child: vehicleProvider.isLoading && vehicles.isEmpty
+                ? const Padding(
+                    padding: EdgeInsets.all(16),
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                : vehicles.isEmpty
+                ? Column(
+                    children: [
+                      const Icon(
+                        Icons.directions_car_outlined,
+                        size: 36,
+                        color: AppTheme.primarySoft,
+                      ),
+                      const SizedBox(height: 8),
+                      Text(
+                        vehicleProvider.errorMessage ??
+                            'Add a vehicle to start a parking session.',
+                        textAlign: TextAlign.center,
+                        style: Theme.of(context).textTheme.bodyMedium,
+                      ),
+                    ],
+                  )
                 : Column(
                     children: vehicles
                         .map(
-                          (vehicle) => ListTile(
-                            contentPadding: EdgeInsets.zero,
-                            title: Text(vehicle.licensePlate),
-                            subtitle: Text(
-                              '${vehicle.make} ${vehicle.model} - ${vehicle.color}',
+                          (vehicle) => Container(
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: AppTheme.surfaceColor,
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: AppTheme.borderColor),
                             ),
-                            trailing: IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded),
-                              onPressed: () => context
-                                  .read<VehicleProvider>()
-                                  .deleteVehicle(vehicle.id),
+                            child: ListTile(
+                              contentPadding: const EdgeInsets.fromLTRB(
+                                12,
+                                2,
+                                6,
+                                2,
+                              ),
+                              leading: CircleAvatar(
+                                backgroundColor: AppTheme.accentSoft,
+                                child: const Icon(
+                                  Icons.directions_car_rounded,
+                                  color: AppTheme.primaryColor,
+                                ),
+                              ),
+                              title: Text(
+                                vehicle.licensePlate,
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  letterSpacing: 0.5,
+                                ),
+                              ),
+                              subtitle: Text(
+                                '${vehicle.make} ${vehicle.model} · ${vehicle.color}',
+                              ),
+                              trailing: IconButton(
+                                tooltip: 'Remove vehicle',
+                                icon: const Icon(
+                                  Icons.delete_outline_rounded,
+                                  color: AppTheme.errorColor,
+                                ),
+                                onPressed: () =>
+                                    _confirmDeleteVehicle(vehicle.id),
+                              ),
                             ),
                           ),
                         )
@@ -301,73 +404,174 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final make = TextEditingController();
     final model = TextEditingController();
     final color = TextEditingController();
+    final formKey = GlobalKey<FormState>();
 
-    await showModalBottomSheet<void>(
+    final added = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
-      builder: (context) {
-        return Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            12,
-            20,
-            MediaQuery.of(context).viewInsets.bottom + 20,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              TextField(
-                controller: plate,
-                decoration: const InputDecoration(labelText: 'License plate'),
+      useSafeArea: true,
+      showDragHandle: true,
+      builder: (sheetContext) {
+        var isSubmitting = false;
+        return StatefulBuilder(
+          builder: (context, setSheetState) => Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
+              child: Form(
+                key: formKey,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      'Add a vehicle',
+                      style: Theme.of(context).textTheme.headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 6),
+                    Text(
+                      'Save your vehicle details for faster parking.',
+                      style: Theme.of(context).textTheme.bodyMedium,
+                    ),
+                    const SizedBox(height: 20),
+                    TextFormField(
+                      controller: plate,
+                      textCapitalization: TextCapitalization.characters,
+                      decoration: const InputDecoration(
+                        labelText: 'License plate',
+                        prefixIcon: Icon(Icons.pin_outlined),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter a license plate'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: make,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Make',
+                        prefixIcon: Icon(Icons.factory_outlined),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter the vehicle make'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: model,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Model',
+                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter the vehicle model'
+                          : null,
+                    ),
+                    const SizedBox(height: 12),
+                    TextFormField(
+                      controller: color,
+                      textCapitalization: TextCapitalization.words,
+                      decoration: const InputDecoration(
+                        labelText: 'Color',
+                        prefixIcon: Icon(Icons.palette_outlined),
+                      ),
+                      validator: (value) =>
+                          value == null || value.trim().isEmpty
+                          ? 'Enter the vehicle color'
+                          : null,
+                    ),
+                    const SizedBox(height: 20),
+                    FilledButton.icon(
+                      onPressed: isSubmitting
+                          ? null
+                          : () async {
+                              if (!formKey.currentState!.validate()) return;
+                              setSheetState(() => isSubmitting = true);
+                              final ok = await sheetContext
+                                  .read<VehicleProvider>()
+                                  .createVehicle(
+                                    licensePlate: plate.text.trim(),
+                                    make: make.text.trim(),
+                                    model: model.text.trim(),
+                                    color: color.text.trim(),
+                                  );
+                              if (!sheetContext.mounted) return;
+                              Navigator.of(sheetContext).pop(ok);
+                            },
+                      icon: isSubmitting
+                          ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Colors.white,
+                              ),
+                            )
+                          : const Icon(Icons.add_rounded),
+                      label: Text(isSubmitting ? 'Saving...' : 'Save vehicle'),
+                    ),
+                  ],
+                ),
               ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: make,
-                decoration: const InputDecoration(labelText: 'Make'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: model,
-                decoration: const InputDecoration(labelText: 'Model'),
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: color,
-                decoration: const InputDecoration(labelText: 'Color'),
-              ),
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: () async {
-                  final ok = await context
-                      .read<VehicleProvider>()
-                      .createVehicle(
-                        licensePlate: plate.text.trim(),
-                        make: make.text.trim(),
-                        model: model.text.trim(),
-                        color: color.text.trim(),
-                      );
-                  if (!mounted) return;
-                  Navigator.of(context).pop();
-                  if (ok) {
-                    DialogHelper.showSuccess(
-                      context,
-                      'Success',
-                      'Vehicle added.',
-                    );
-                  } else {
-                    DialogHelper.showError(
-                      context,
-                      'Failed',
-                      'Failed to add vehicle.',
-                    );
-                  }
-                },
-                child: const Text('Save vehicle'),
-              ),
-            ],
+            ),
           ),
         );
       },
+    );
+    plate.dispose();
+    make.dispose();
+    model.dispose();
+    color.dispose();
+    if (!mounted || added == null) return;
+    if (added) {
+      DialogHelper.showSuccess(context, 'Vehicle added', 'Vehicle saved.');
+    } else {
+      DialogHelper.showError(
+        context,
+        'Could not add vehicle',
+        context.read<VehicleProvider>().errorMessage ??
+            'Please review the details and try again.',
+      );
+    }
+  }
+
+  Future<void> _confirmDeleteVehicle(String vehicleId) async {
+    final shouldDelete = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Remove vehicle?'),
+        content: const Text(
+          'This vehicle will be removed from your saved vehicles.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Keep vehicle'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.errorColor),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (shouldDelete != true || !mounted) return;
+    await context.read<VehicleProvider>().deleteVehicle(vehicleId);
+    if (!mounted) return;
+    final error = context.read<VehicleProvider>().errorMessage;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error == null ? 'Vehicle removed.' : 'Error: $error'),
+      ),
     );
   }
 
@@ -517,6 +721,70 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 }
 
+class _ProfileSummaryTile extends StatelessWidget {
+  const _ProfileSummaryTile({
+    required this.icon,
+    required this.label,
+    required this.value,
+    required this.tint,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+  final Color tint;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.all(14),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: AppTheme.borderColor),
+    ),
+    child: Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: tint,
+            borderRadius: BorderRadius.circular(13),
+          ),
+          child: Icon(icon, size: 19, color: AppTheme.primaryDark),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: AppTheme.primaryDark,
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({required this.title, required this.child, this.action});
 
@@ -544,7 +812,7 @@ class _ProfileCard extends StatelessWidget {
                   style: Theme.of(context).textTheme.titleLarge,
                 ),
               ),
-              if (action != null) action!,
+              ?action,
             ],
           ),
           const SizedBox(height: 12),

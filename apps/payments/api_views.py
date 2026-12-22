@@ -1,5 +1,6 @@
 import uuid
 from django.http import HttpResponse
+from django.template.loader import render_to_string
 from django.views.decorators.csrf import csrf_exempt
 from django.utils.decorators import method_decorator
 from rest_framework import status, generics
@@ -69,13 +70,42 @@ class DownloadInvoiceView(APIView):
                 status=TransactionStatus.COMPLETED
             )
             
-            invoice = transaction.invoice
+            invoice = Invoice.objects.filter(transaction=transaction).first()
+            if invoice is None:
+                return Response({'error': 'Invoice not found'}, status=status.HTTP_404_NOT_FOUND)
+
             if invoice.pdf_file:
                 response = HttpResponse(invoice.pdf_file.read(), content_type='application/pdf')
                 response['Content-Disposition'] = f'attachment; filename="{invoice.invoice_number}.pdf"'
                 return response
-            else:
-                return Response({'error': 'Invoice not available'}, status=status.HTTP_404_NOT_FOUND)
+
+            session = transaction.parking_session
+            reservation = transaction.reservation
+            zone = (
+                session.zone if session else
+                reservation.zone if reservation else
+                None
+            )
+            vehicle = (
+                session.vehicle if session else
+                reservation.vehicle if reservation else
+                None
+            )
+            country = zone.country if zone and zone.country_id else transaction.country
+            html = render_to_string('payments/invoice_download.html', {
+                'invoice': invoice,
+                'transaction': transaction,
+                'zone_name': zone.name if zone else 'Parking',
+                'vehicle_plate': vehicle.license_plate if vehicle else '—',
+                'currency_symbol': country.currency_symbol if country else 'UGX',
+                'session': session,
+                'reservation': reservation,
+            })
+            response = HttpResponse(html, content_type='text/html; charset=utf-8')
+            response['Content-Disposition'] = (
+                f'attachment; filename="{invoice.invoice_number}.html"'
+            )
+            return response
                 
         except Transaction.DoesNotExist:
             return Response({'error': 'Transaction not found'}, status=status.HTTP_404_NOT_FOUND)

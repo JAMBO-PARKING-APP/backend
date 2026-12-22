@@ -12,6 +12,11 @@ class Zone {
   final double? distanceKm;
   final double hourlyRate;
   final double maxDurationHours;
+  final int radiusMeters;
+  final String zoneType;
+  final bool supportsReservations;
+  final String currencyCode;
+  final String currencySymbol;
 
   Zone({
     required this.id,
@@ -27,6 +32,11 @@ class Zone {
     this.distanceKm,
     this.hourlyRate = 0,
     this.maxDurationHours = 24,
+    this.radiusMeters = 100,
+    this.zoneType = 'company',
+    this.supportsReservations = false,
+    this.currencyCode = 'UGX',
+    this.currencySymbol = 'UGX',
   });
 
   factory Zone.fromJson(Map<String, dynamic> json) {
@@ -35,6 +45,12 @@ class Zone {
       if (value is num) return value.toInt();
       return int.tryParse(value?.toString() ?? '') ?? 0;
     }
+
+    final zoneType = json['zone_type']?.toString() ?? 'company';
+    final supportsReservations = json['supports_reservations'] is bool
+        ? json['supports_reservations'] as bool
+        : zoneType != 'company';
+    final currencyCode = json['currency']?.toString() ?? 'UGX';
 
     String? imageFrom(dynamic value) {
       final v = value?.toString();
@@ -57,8 +73,18 @@ class Zone {
       hourlyRate: double.tryParse(json['hourly_rate']?.toString() ?? '') ?? 0,
       maxDurationHours:
           double.tryParse(json['max_duration_hours']?.toString() ?? '') ?? 24,
+      radiusMeters: parseInt(json['radius_meters']) > 0
+          ? parseInt(json['radius_meters'])
+          : 100,
+      zoneType: zoneType,
+      supportsReservations: supportsReservations,
+      currencyCode: currencyCode,
+      currencySymbol: json['currency_symbol']?.toString() ?? currencyCode,
     );
   }
+
+  bool get isReservable =>
+      supportsReservations && {'private', 'event'}.contains(zoneType);
 
   Zone copyWith({
     String? id,
@@ -74,6 +100,11 @@ class Zone {
     double? distanceKm,
     double? hourlyRate,
     double? maxDurationHours,
+    int? radiusMeters,
+    String? zoneType,
+    bool? supportsReservations,
+    String? currencyCode,
+    String? currencySymbol,
   }) {
     return Zone(
       id: id ?? this.id,
@@ -89,6 +120,11 @@ class Zone {
       distanceKm: distanceKm ?? this.distanceKm,
       hourlyRate: hourlyRate ?? this.hourlyRate,
       maxDurationHours: maxDurationHours ?? this.maxDurationHours,
+      radiusMeters: radiusMeters ?? this.radiusMeters,
+      zoneType: zoneType ?? this.zoneType,
+      supportsReservations: supportsReservations ?? this.supportsReservations,
+      currencyCode: currencyCode ?? this.currencyCode,
+      currencySymbol: currencySymbol ?? this.currencySymbol,
     );
   }
 }

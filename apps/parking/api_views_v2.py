@@ -148,7 +148,7 @@ class ZoneListAPIView(generics.ListAPIView):
 
 class ZoneDetailAPIView(generics.RetrieveAPIView):
     """Get detailed information about a specific zone"""
-    queryset = Zone.objects.filter(is_active=True).prefetch_related('slots')
+    queryset = Zone.objects.filter(is_active=True).select_related('country').prefetch_related('slots')
     serializer_class = ZoneDetailSerializer
     permission_classes = [IsAuthenticated]
     lookup_field = 'pk'
@@ -591,7 +591,7 @@ class UserParkingSessionsAPIView(generics.ListAPIView):
     def get_queryset(self):
         queryset = ParkingSession.objects.filter(
             vehicle__user=self.request.user
-        ).select_related('zone', 'vehicle', 'parking_slot')
+        ).select_related('zone__country', 'vehicle', 'parking_slot')
         session_type = self.request.query_params.get('type', 'all')
         if session_type == 'active':
             queryset = queryset.filter(status=ParkingStatus.ACTIVE)

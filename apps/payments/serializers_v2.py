@@ -30,12 +30,13 @@ class RefundSerializer(serializers.ModelSerializer):
         read_only_fields = ['id', 'status', 'created_at']
 
 class InvoiceSerializer(serializers.ModelSerializer):
+    transaction_id = serializers.UUIDField(source='transaction.id', read_only=True)
     transaction_amount = serializers.DecimalField(source='transaction.amount', max_digits=12, decimal_places=2, read_only=True)
     transaction_status = serializers.CharField(source='transaction.status', read_only=True)
     
     class Meta:
         model = Invoice
-        fields = ['id', 'invoice_number', 'transaction_amount', 'transaction_status', 
+        fields = ['id', 'transaction_id', 'invoice_number', 'transaction_amount', 'transaction_status',
                   'pdf_file', 'created_at']
         read_only_fields = ['id', 'created_at']
 

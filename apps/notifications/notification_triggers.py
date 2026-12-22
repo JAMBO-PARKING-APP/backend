@@ -834,6 +834,49 @@ def notify_reservation_confirmed(reservation):
         'show_dialog': 'true',
     })
 
+    owner = reservation.zone.owner
+    if owner and owner.id != user.id:
+        owner_title = "New parking reservation"
+        vehicle_plate = reservation.vehicle.license_plate
+        owner_message = (
+            f"{vehicle_plate} has a confirmed reservation at "
+            f"{reservation.zone.name} for {start_time_str}."
+        )
+        owner_notification = _safe_orm_operation(
+            NotificationEvent.objects.create,
+            user=owner,
+            title=owner_title,
+            message=owner_message,
+            type='reservation_confirmed',
+            category='reservations',
+            metadata={
+                'reservation_id': str(reservation.id),
+                'zone_name': reservation.zone.name,
+                'vehicle_plate': vehicle_plate,
+                'start_time': reservation.reserved_from.isoformat(),
+            },
+        )
+        send_notification_to_user(
+            user=owner,
+            title=owner_title,
+            body=owner_message,
+            data={
+                'type': 'reservation_confirmed',
+                'reservation_id': str(reservation.id),
+                'zone_name': reservation.zone.name,
+            },
+            notification_event=owner_notification,
+        )
+        broadcast_parking_update(owner, {
+            'type': 'reservation_confirmed',
+            'event': 'reservation_confirmed',
+            'reservation_id': str(reservation.id),
+            'zone_name': reservation.zone.name,
+            'title': owner_title,
+            'message': owner_message,
+            'show_dialog': 'true',
+        })
+
     logger.info(f"Sent reservation confirmed notification to user {user.id}")
 
 

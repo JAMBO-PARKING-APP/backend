@@ -101,6 +101,7 @@ class SpecialEventPricingRule(PricingRule):
 class ZoneType(models.TextChoices):
     COMPANY = 'company', _('Company')
     PRIVATE = 'private', _('Private')
+    EVENT = 'event', _('Event / Special Occasion')
 
 class Zone(RegionalModel, BaseModel):
     name = models.CharField(max_length=100)
@@ -216,6 +217,13 @@ class Zone(RegionalModel, BaseModel):
         if self.latitude and self.longitude:
             return f"https://www.google.com/maps/dir/?api=1&destination={self.latitude},{self.longitude}"
         return None
+
+    @property
+    def is_reservable(self):
+        return self.supports_reservations and self.zone_type in {
+            ZoneType.PRIVATE,
+            ZoneType.EVENT,
+        }
 
     class Meta:
         ordering = ['name']

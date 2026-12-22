@@ -37,26 +37,62 @@ class _VerificationHubScreenState extends State<VerificationHubScreen> {
       backgroundColor: AppTheme.backgroundColor,
       appBar: AppBar(title: const Text('VERIFICATION HUB')),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24.0),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(
-              'Verify vehicles and enforce parking policies.',
-              style: TextStyle(
-                color: Colors.grey[600],
-                fontSize: 14,
-                fontWeight: FontWeight.w500,
+            Container(
+              padding: const EdgeInsets.all(20),
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  colors: [AppTheme.primaryDark, AppTheme.primaryColor],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                borderRadius: BorderRadius.circular(24),
+              ),
+              child: const Row(
+                children: [
+                  CircleAvatar(
+                    radius: 25,
+                    backgroundColor: Colors.white24,
+                    child: Icon(
+                      Icons.verified_user_rounded,
+                      color: Colors.white,
+                      size: 28,
+                    ),
+                  ),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Parking verification',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 19,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                        SizedBox(height: 5),
+                        Text(
+                          'Scan a pass or look up a vehicle to review its status.',
+                          style: TextStyle(color: Colors.white70, height: 1.4),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
             ),
-            const SizedBox(height: 32),
-
-            // Action Cards Row
+            const SizedBox(height: 22),
             Row(
               children: [
                 Expanded(
                   child: _buildActionCard(
-                    'SCAN QR',
+                    'Scan QR pass',
+                    'Verify an active parking session',
                     Icons.qr_code_scanner_rounded,
                     AppTheme.primaryColor,
                     () => Navigator.push(
@@ -68,7 +104,8 @@ class _VerificationHubScreenState extends State<VerificationHubScreen> {
                 const SizedBox(width: 16),
                 Expanded(
                   child: _buildActionCard(
-                    'PLATE SEARCH',
+                    'Find a plate',
+                    'Search registered vehicles',
                     Icons.search_rounded,
                     AppTheme.accentColor,
                     () => _showPlateSearchDialog(),
@@ -78,14 +115,9 @@ class _VerificationHubScreenState extends State<VerificationHubScreen> {
             ),
 
             const SizedBox(height: 32),
-            const Text(
-              'QUICK ENFORCEMENT',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 12,
-                color: AppTheme.primaryColor,
-                letterSpacing: 1.5,
-              ),
+            Text(
+              'Issue a violation',
+              style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 16),
             _buildPlateInputCard(),
@@ -97,38 +129,50 @@ class _VerificationHubScreenState extends State<VerificationHubScreen> {
 
   Widget _buildActionCard(
     String title,
+    String subtitle,
     IconData icon,
     Color color,
     VoidCallback onTap,
   ) {
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(24),
+      borderRadius: BorderRadius.circular(20),
       child: Container(
-        height: 140,
+        height: 154,
+        padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
-          color: color,
-          borderRadius: BorderRadius.circular(24),
-          boxShadow: [
-            BoxShadow(
-              color: color.withValues(alpha: 0.3),
-              blurRadius: 15,
-              offset: const Offset(0, 8),
-            ),
-          ],
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: AppTheme.borderColor),
         ),
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Icon(icon, color: Colors.white, size: 40),
-            const SizedBox(height: 12),
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(icon, color: color, size: 24),
+            ),
+            const Spacer(),
             Text(
               title,
-              style: const TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w900,
-                fontSize: 12,
-                letterSpacing: 1.0,
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                color: AppTheme.textPrimary,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: AppTheme.textSecondary,
+                height: 1.2,
               ),
             ),
           ],
@@ -139,20 +183,27 @@ class _VerificationHubScreenState extends State<VerificationHubScreen> {
 
   Widget _buildPlateInputCard() {
     return Container(
-      padding: const EdgeInsets.all(24),
+      padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(24),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 20,
-            offset: const Offset(0, 10),
-          ),
-        ],
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppTheme.borderColor),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            'Enter vehicle plate',
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            'Use this when a driver does not have a QR pass.',
+            style: Theme.of(context).textTheme.bodyMedium,
+          ),
+          const SizedBox(height: 16),
           TextField(
             controller: _plateController,
             textCapitalization: TextCapitalization.characters,
@@ -173,11 +224,16 @@ class _VerificationHubScreenState extends State<VerificationHubScreen> {
             height: 56,
             child: ElevatedButton(
               onPressed: () {
-                if (_plateController.text.isNotEmpty) {
-                  _startViolationWizard(_plateController.text);
+                final plate = _plateController.text.trim();
+                if (plate.isNotEmpty) {
+                  _startViolationWizard(plate);
+                } else {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Enter a vehicle plate.')),
+                  );
                 }
               },
-              child: const Text('DETECT & VERIFY'),
+              child: const Text('Continue to violation details'),
             ),
           ),
         ],

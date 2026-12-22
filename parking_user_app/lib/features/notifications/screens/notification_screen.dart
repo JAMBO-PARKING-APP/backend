@@ -63,25 +63,48 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 ],
               )
             : ListView.separated(
+                padding: const EdgeInsets.all(16),
                 itemCount: provider.notifications.length,
-                separatorBuilder: (_, __) => const Divider(height: 1),
+                separatorBuilder: (_, _) => const SizedBox(height: 10),
                 itemBuilder: (context, index) {
                   final notification = provider.notifications[index];
-                  return ListTile(
-                    leading: Icon(
-                      notification.isRead
-                          ? Icons.notifications_none_rounded
-                          : Icons.notifications_active_rounded,
+                  return Card(
+                    color: notification.isRead
+                        ? Colors.white
+                        : const Color(0xFFEAF3F9),
+                    child: ListTile(
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 16,
+                        vertical: 8,
+                      ),
+                      leading: CircleAvatar(
+                        backgroundColor: notification.isRead
+                            ? Colors.white
+                            : const Color(0xFFD8EAF5),
+                        child: Icon(
+                          notification.isRead
+                              ? Icons.notifications_none_rounded
+                              : Icons.notifications_active_rounded,
+                          color: Theme.of(context).colorScheme.primary,
+                        ),
+                      ),
+                      title: Text(
+                        notification.title,
+                        style: TextStyle(
+                          fontWeight: notification.isRead
+                              ? FontWeight.w600
+                              : FontWeight.w800,
+                        ),
+                      ),
+                      subtitle: Text(
+                        '${notification.message}\n'
+                        '${DateFormat('d MMM y, HH:mm').format(notification.createdAt.toLocal())}',
+                      ),
+                      isThreeLine: true,
+                      onTap: notification.isRead
+                          ? null
+                          : () => provider.markRead(notification),
                     ),
-                    title: Text(notification.title),
-                    subtitle: Text(
-                      '${notification.message}\n'
-                      '${DateFormat('d MMM y, HH:mm').format(notification.createdAt.toLocal())}',
-                    ),
-                    isThreeLine: true,
-                    onTap: notification.isRead
-                        ? null
-                        : () => provider.markRead(notification),
                   );
                 },
               ),

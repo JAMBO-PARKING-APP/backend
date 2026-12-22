@@ -49,7 +49,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
               padding: const EdgeInsets.all(22),
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
-                  colors: [AppTheme.accentColor, AppTheme.accentSoft, AppTheme.primaryColor],
+                  colors: [AppTheme.primaryDark, AppTheme.primaryColor],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                 ),
@@ -60,19 +60,28 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text('Loyalty balance', style: TextStyle(color: AppTheme.primaryDark)),
+                        const Text(
+                          'Loyalty balance',
+                          style: TextStyle(color: Colors.white70),
+                        ),
                         const SizedBox(height: 10),
                         Text(
                           '${_balance?.balance ?? 0} pts',
                           style: const TextStyle(
-                            color: AppTheme.primaryDark,
+                            color: Colors.white,
                             fontSize: 34,
                             fontWeight: FontWeight.w800,
                           ),
                         ),
                         const SizedBox(height: 8),
-                        Text('Tier: ${_balance?.tier ?? 'Bronze'}'),
-                        Text('Lifetime points: ${_balance?.lifetimePoints ?? 0}'),
+                        Text(
+                          'Tier: ${_balance?.tier ?? 'Bronze'}',
+                          style: const TextStyle(color: Colors.white),
+                        ),
+                        Text(
+                          'Lifetime points: ${_balance?.lifetimePoints ?? 0}',
+                          style: const TextStyle(color: Colors.white70),
+                        ),
                       ],
                     ),
             ),
@@ -87,28 +96,47 @@ class _RewardsScreenState extends State<RewardsScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Points history', style: Theme.of(context).textTheme.titleLarge),
+                  Text(
+                    'Points history',
+                    style: Theme.of(context).textTheme.titleLarge,
+                  ),
                   const SizedBox(height: 12),
                   if (_loading)
                     const Center(child: CircularProgressIndicator())
                   else if (_history.isEmpty)
                     const Text('No reward activity yet.')
                   else
-                    ..._history.take(8).map((item) => ListTile(
-                          contentPadding: EdgeInsets.zero,
-                          leading: CircleAvatar(
-                            backgroundColor: item.amount >= 0
-                                ? AppTheme.primaryColor.withValues(alpha: 0.12)
-                                : AppTheme.errorColor.withValues(alpha: 0.12),
-                            child: Icon(
-                              item.amount >= 0 ? Icons.add_rounded : Icons.remove_rounded,
-                              color: item.amount >= 0 ? AppTheme.primaryColor : AppTheme.errorColor,
+                    ..._history
+                        .take(8)
+                        .map(
+                          (item) => ListTile(
+                            contentPadding: EdgeInsets.zero,
+                            leading: CircleAvatar(
+                              backgroundColor: item.amount >= 0
+                                  ? AppTheme.primaryColor.withValues(
+                                      alpha: 0.12,
+                                    )
+                                  : AppTheme.errorColor.withValues(alpha: 0.12),
+                              child: Icon(
+                                item.amount >= 0
+                                    ? Icons.add_rounded
+                                    : Icons.remove_rounded,
+                                color: item.amount >= 0
+                                    ? AppTheme.primaryColor
+                                    : AppTheme.errorColor,
+                              ),
+                            ),
+                            title: Text(item.transactionType),
+                            subtitle: Text(
+                              item.description.isEmpty
+                                  ? 'Rewards activity'
+                                  : item.description,
+                            ),
+                            trailing: Text(
+                              '${item.amount > 0 ? '+' : ''}${item.amount}',
                             ),
                           ),
-                          title: Text(item.transactionType),
-                          subtitle: Text(item.description.isEmpty ? 'Rewards activity' : item.description),
-                          trailing: Text('${item.amount > 0 ? '+' : ''}${item.amount}'),
-                        )),
+                        ),
                 ],
               ),
             ),

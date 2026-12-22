@@ -10,16 +10,10 @@
 	<string>Space Officer</string>
 	<key>CFBundleExecutable</key>
 	<string>$(EXECUTABLE_NAME)</string>
-	<key>CFBundleIdentifier</key>
-	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleIconName</key>
 	<string>AppIcon</string>
-	<key>NSCameraUsageDescription</key>
-	<string>Space Officer uses the camera to scan parking QR codes and photograph evidence when recording parking violations.</string>
-	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Space Officer uses your location while you use the app to show nearby parking zones, update your on-duty location, and record enforcement report locations.</string>
-	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Space Officer uses your location to show nearby parking zones, update your on-duty location, and record enforcement report locations. Location access is requested while you use the app.</string>
+	<key>CFBundleIdentifier</key>
+	<string>$(PRODUCT_BUNDLE_IDENTIFIER)</string>
 	<key>CFBundleInfoDictionaryVersion</key>
 	<string>6.0</string>
 	<key>CFBundleName</key>
@@ -34,6 +28,12 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Space Officer uses the camera to scan parking QR codes and photograph evidence when recording parking violations.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>Space Officer uses your location to show nearby parking zones, update your on-duty location, and record enforcement report locations. Location access is requested while you use the app.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>Space Officer uses your location while you use the app to show nearby parking zones, update your on-duty location, and record enforcement report locations.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

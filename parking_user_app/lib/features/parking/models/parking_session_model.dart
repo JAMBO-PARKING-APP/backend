@@ -16,6 +16,8 @@ class ParkingSession {
   final String? qrCodeData;
 
   final bool canExtend;
+  final String currencyCode;
+  final String currencySymbol;
 
   ParkingSession({
     required this.id,
@@ -33,6 +35,8 @@ class ParkingSession {
     this.zoneName,
     this.qrCodeData,
     this.canExtend = true,
+    this.currencyCode = 'UGX',
+    this.currencySymbol = 'UGX',
   });
 
   factory ParkingSession.fromJson(Map<String, dynamic> json) {
@@ -63,6 +67,11 @@ class ParkingSession {
       zoneName: json['zone_name'],
       qrCodeData: json['qr_code_data']?.toString(),
       canExtend: json['can_extend'] ?? true,
+      currencyCode: json['currency']?.toString() ?? 'UGX',
+      currencySymbol:
+          json['currency_symbol']?.toString() ??
+          json['currency']?.toString() ??
+          'UGX',
     );
   }
 }

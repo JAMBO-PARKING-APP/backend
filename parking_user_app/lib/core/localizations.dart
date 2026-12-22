@@ -63,6 +63,56 @@ abstract class AppLocalizations {
   String get owner;
   String get phone;
   String get noActiveSession;
+
+  String get explore => 'Explore';
+  String get walletTab => 'Wallet';
+  String get sessionsTitle => 'My parking sessions';
+  String get noSessions => 'No sessions yet';
+  String get sessionsEmptyMessage =>
+      'Your active and completed parking sessions will appear here.';
+  String get findParking => 'Find parking';
+  String get searchZonesHint => 'Search a zone or city';
+  String get myLocation => 'My location';
+  String get locating => 'Locating';
+  String get map => 'Map';
+  String get list => 'List';
+  String get parkingZones => 'Parking zones';
+  String get nearestParking => 'Nearest parking';
+  String get noParkingZones => 'No parking zones found';
+  String get reservationsTitle => 'Reservations';
+  String get reserveParking => 'Reserve parking';
+  String get reservationUnavailable =>
+      'Reservations are available at participating hotels, private lots, and event zones.';
+  String get reservationConfirmed => 'Reservation confirmed';
+  String get reservationPending => 'Reservation request received';
+  String get reservationConfirmationSent =>
+      'A confirmation was sent to your notifications.';
+  String get chooseZone => 'Zone';
+  String get chooseVehicle => 'Vehicle';
+  String get parkingDuration => 'Parking duration';
+  String get estimatedTotal => 'Estimated total';
+  String get cancel => 'Cancel';
+  String get create => 'Create';
+  String get pay => 'Pay';
+  String get start => 'Start';
+  String get walletPayments => 'Wallet & payments';
+  String get savedPaymentMethods => 'Saved payment methods';
+  String get noSavedPaymentMethods => 'No saved payment methods yet.';
+  String get setAsDefault => 'Set as default';
+  String get removePaymentMethod => 'Remove payment method';
+  String get recentTransactions => 'Recent transactions';
+  String get invoices => 'Invoices';
+  String get noInvoices => 'No invoices available yet.';
+  String get downloadInvoice => 'Download invoice';
+  String get saveInvoiceHint =>
+      'Choose Save to Files or another destination to keep this invoice.';
+  String get parkingPass => 'Parking pass';
+  String get parkingAmount => 'Parking amount';
+  String get started => 'Started';
+  String get timeRemaining => 'Time remaining';
+  String get ended => 'Ended';
+  String get showPassToOfficer => 'Show this QR code to the parking officer';
+  String get inactivePass => 'This pass is no longer active';
 }
 
 class _EnglishLocalizations extends AppLocalizations {
@@ -359,6 +409,101 @@ class _GermanLocalizations extends AppLocalizations {
   String get phone => 'Telefon';
   @override
   String get noActiveSession => 'Keine aktive Sitzung';
+  @override
+  String get explore => 'Entdecken';
+  @override
+  String get walletTab => 'Wallet';
+  @override
+  String get sessionsTitle => 'Meine Parksitzungen';
+  @override
+  String get noSessions => 'Noch keine Sitzungen';
+  @override
+  String get sessionsEmptyMessage =>
+      'Aktive und abgeschlossene Parksitzungen erscheinen hier.';
+  @override
+  String get findParking => 'Parkplatz finden';
+  @override
+  String get searchZonesHint => 'Zone oder Stadt suchen';
+  @override
+  String get myLocation => 'Mein Standort';
+  @override
+  String get locating => 'Standort wird gesucht';
+  @override
+  String get map => 'Karte';
+  @override
+  String get list => 'Liste';
+  @override
+  String get parkingZones => 'Parkzonen';
+  @override
+  String get nearestParking => 'Nächstgelegene Parkplätze';
+  @override
+  String get noParkingZones => 'Keine Parkzonen gefunden';
+  @override
+  String get reservationsTitle => 'Reservierungen';
+  @override
+  String get reserveParking => 'Parkplatz reservieren';
+  @override
+  String get reservationUnavailable =>
+      'Reservierungen sind bei teilnehmenden Hotels, privaten Parkplätzen und Veranstaltungsorten möglich.';
+  @override
+  String get reservationConfirmed => 'Reservierung bestätigt';
+  @override
+  String get reservationPending => 'Reservierungsanfrage erhalten';
+  @override
+  String get reservationConfirmationSent =>
+      'Eine Bestätigung wurde an Ihre Benachrichtigungen gesendet.';
+  @override
+  String get chooseZone => 'Zone';
+  @override
+  String get chooseVehicle => 'Fahrzeug';
+  @override
+  String get parkingDuration => 'Parkdauer';
+  @override
+  String get estimatedTotal => 'Geschätzter Gesamtbetrag';
+  @override
+  String get cancel => 'Abbrechen';
+  @override
+  String get create => 'Erstellen';
+  @override
+  String get pay => 'Bezahlen';
+  @override
+  String get start => 'Starten';
+  @override
+  String get walletPayments => 'Wallet und Zahlungen';
+  @override
+  String get savedPaymentMethods => 'Gespeicherte Zahlungsmethoden';
+  @override
+  String get noSavedPaymentMethods =>
+      'Noch keine gespeicherten Zahlungsmethoden.';
+  @override
+  String get setAsDefault => 'Als Standard festlegen';
+  @override
+  String get removePaymentMethod => 'Zahlungsmethode entfernen';
+  @override
+  String get recentTransactions => 'Letzte Transaktionen';
+  @override
+  String get invoices => 'Rechnungen';
+  @override
+  String get noInvoices => 'Noch keine Rechnungen verfügbar.';
+  @override
+  String get downloadInvoice => 'Rechnung herunterladen';
+  @override
+  String get saveInvoiceHint =>
+      'Wählen Sie „In Dateien sichern“ oder ein anderes Ziel, um die Rechnung zu speichern.';
+  @override
+  String get parkingPass => 'Parkschein';
+  @override
+  String get parkingAmount => 'Parkgebühr';
+  @override
+  String get started => 'Beginn';
+  @override
+  String get timeRemaining => 'Verbleibende Zeit';
+  @override
+  String get ended => 'Beendet';
+  @override
+  String get showPassToOfficer => 'Zeigen Sie diesen QR-Code dem Parkwächter';
+  @override
+  String get inactivePass => 'Dieser Parkschein ist nicht mehr gültig';
 }
 
 // Arabic Localizations

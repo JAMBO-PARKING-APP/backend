@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/analytics_service.dart';
-import 'package:parking_user_app/core/location_service.dart';
 import 'package:parking_user_app/features/parking/models/reservation_model.dart';
 import 'package:parking_user_app/features/parking/services/reservation_service.dart';
 
@@ -30,26 +29,40 @@ class ReservationProvider with ChangeNotifier {
     }
   }
 
-  Future<void> cancelReservation(String reservationId) async {
-    await _reservationService.cancelReservation(reservationId);
-    await fetchReservations();
-  }
-
-  Future<void> confirmReservationWithWallet(String reservationId) async {
-    await _reservationService.confirmWallet(reservationId);
-    await fetchReservations();
-  }
-
-  Future<bool> startReservation(String reservationId) async {
+  Future<bool> cancelReservation(String reservationId) async {
     try {
-      final position = await LocationService().getCurrentPosition();
-      if (position == null) {
-        throw StateError('Location is required to start a reserved session.');
-      }
+      await _reservationService.cancelReservation(reservationId);
+      await fetchReservations();
+      return true;
+    } catch (error) {
+      _errorMessage = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> confirmReservationWithWallet(String reservationId) async {
+    try {
+      await _reservationService.confirmWallet(reservationId);
+      await fetchReservations();
+      return true;
+    } catch (error) {
+      _errorMessage = error.toString();
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> startReservation(
+    String reservationId, {
+    required double latitude,
+    required double longitude,
+  }) async {
+    try {
       await _reservationService.startParkingFromReservation(
         reservationId,
-        position.latitude,
-        position.longitude,
+        latitude,
+        longitude,
       );
       await fetchReservations();
       AnalyticsService.logEvent(
@@ -68,7 +81,7 @@ class ReservationProvider with ChangeNotifier {
     }
   }
 
-  Future<bool> createReservation({
+  Future<ReservationModel?> createReservation({
     required String vehicleId,
     required String zoneId,
     required DateTime reservedFrom,
@@ -80,7 +93,7 @@ class ReservationProvider with ChangeNotifier {
     notifyListeners();
 
     try {
-      await _reservationService.createReservation(
+      final reservation = await _reservationService.createReservation(
         vehicleId: vehicleId,
         zoneId: zoneId,
         reservedFrom: reservedFrom,
@@ -97,7 +110,7 @@ class ReservationProvider with ChangeNotifier {
           'success': true,
         },
       );
-      return true;
+      return reservation;
     } catch (e) {
       AnalyticsService.logEvent(
         name: 'reservation_created',
@@ -109,7 +122,7 @@ class ReservationProvider with ChangeNotifier {
       );
       _errorMessage = e.toString();
       notifyListeners();
-      return false;
+      return null;
     }
   }
 }

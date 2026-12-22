@@ -17,14 +17,13 @@ Both the **User App** and the **Officer App** use a custom `AppLocalizations` cl
 ## 🚀 How to Add New Strings
 
 1.  **Open `lib/core/localizations.dart`** in the respective app.
-2.  **Add a new getter** to the abstract `AppLocalizations` class:
+2.  **Add a getter** to `AppLocalizations`. For user-facing screens, provide
+    English text in the base class so new UI has a fallback:
     ```dart
-    String get myNewKey;
+    String get myNewKey => 'My new label';
     ```
-3.  **Implement the getter** in each localization subclass:
-    - `_EnglishLocalizations`
-    - `_SwahiliLocalizations`
-    - `_FrenchLocalizations`
+3.  **Override the getter** in each language that needs a translation, including
+    `_GermanLocalizations` when the label is used by the German UI.
     - `_SpanishLocalizations`
 
 ## 🎨 Usage in UI
@@ -53,3 +52,7 @@ To revert to system language:
 ```dart
 Provider.of<SettingsProvider>(context, listen: false).setLocale('system');
 ```
+
+Parking amounts use the currency supplied for the parking zone by the backend.
+The selected language controls number and date formatting; it does not change
+the currency or the user's wallet balance currency.

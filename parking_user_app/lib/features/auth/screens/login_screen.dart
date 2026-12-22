@@ -78,19 +78,25 @@ class _LoginScreenState extends State<LoginScreen> {
                         Center(
                           child: Image.asset(
                             'assets/images/logo.png',
-                            width: 280,
-                            height: 76,
-                            fit: BoxFit.cover,
+                            width: 220,
+                            height: 68,
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const Icon(
+                                  Icons.local_parking_rounded,
+                                  color: AppTheme.primaryColor,
+                                  size: 56,
+                                ),
                           ),
                         ),
-                        const SizedBox(height: 18),
+                        const SizedBox(height: 22),
                         Text(
-                          'Modern parking, without the friction',
+                          'Welcome back',
                           style: Theme.of(context).textTheme.headlineMedium,
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Sign in to manage sessions, reservations, wallet payments, rewards, and notifications.',
+                          'Sign in to find parking, manage your sessions and keep every trip moving.',
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                         const SizedBox(height: 24),
@@ -162,9 +168,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextFormField(
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
+                          autofillHints: const [AutofillHints.telephoneNumber],
                           decoration: const InputDecoration(
                             labelText: 'Phone number',
                             hintText: '7XXXXXXXX',
+                            prefixIcon: Icon(Icons.phone_rounded),
                           ),
                           validator: (value) {
                             if (value == null || value.trim().length < 9) {
@@ -188,6 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                     : Icons.visibility,
                               ),
                             ),
+                            prefixIcon: const Icon(Icons.lock_outline_rounded),
                           ),
                           validator: (value) {
                             if (value == null || value.length < 6) {

@@ -3,6 +3,24 @@ import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:parking_user_app/core/api_client.dart';
 
+enum LocationAccessStatus {
+  available,
+  servicesDisabled,
+  permissionDenied,
+  permissionDeniedForever,
+  unavailable,
+}
+
+class CurrentLocationResult {
+  const CurrentLocationResult({required this.status, this.position});
+
+  final LocationAccessStatus status;
+  final Position? position;
+
+  bool get isAvailable =>
+      status == LocationAccessStatus.available && position != null;
+}
+
 class LocationService {
   static final LocationService _instance = LocationService._internal();
   factory LocationService() => _instance;
@@ -27,7 +45,8 @@ class LocationService {
     }
 
     permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.unableToDetermine) {
       debugPrint('Location permissions are denied; location tracking skipped.');
       return;
     }
@@ -87,16 +106,57 @@ class LocationService {
     }
   }
 
-  Future<Position?> getCurrentPosition() async {
+  Future<CurrentLocationResult> getCurrentPosition({
+    bool requestPermissionIfNeeded = false,
+  }) async {
+    if (!await Geolocator.isLocationServiceEnabled()) {
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.servicesDisabled,
+      );
+    }
+
+    var permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.unableToDetermine) {
+      if (!requestPermissionIfNeeded) {
+        return const CurrentLocationResult(
+          status: LocationAccessStatus.permissionDenied,
+        );
+      }
+      permission = await Geolocator.requestPermission();
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.permissionDeniedForever,
+      );
+    }
+    if (permission == LocationPermission.denied ||
+        permission == LocationPermission.unableToDetermine) {
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.permissionDenied,
+      );
+    }
+
     try {
       final pos = await Geolocator.getCurrentPosition(
         timeLimit: const Duration(seconds: 10),
       );
       currentPosition = pos;
-      return pos;
-    } catch (e) {
-      debugPrint('Error getting current position: $e');
-      return null;
+      return CurrentLocationResult(
+        status: LocationAccessStatus.available,
+        position: pos,
+      );
+    } on TimeoutException catch (error) {
+      debugPrint('Timed out getting current location: $error');
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.unavailable,
+      );
+    } on LocationServiceDisabledException catch (error) {
+      debugPrint('Location services became disabled: $error');
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.servicesDisabled,
+      );
     }
   }
 

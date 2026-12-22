@@ -114,9 +114,9 @@ class _LoginScreenState extends State<LoginScreen> {
                         Center(
                           child: Image.asset(
                             'assets/images/logo.png',
-                            width: 280,
-                            height: 76,
-                            fit: BoxFit.cover,
+                            width: 220,
+                            height: 68,
+                            fit: BoxFit.contain,
                             errorBuilder: (context, error, stackTrace) =>
                                 const Icon(
                                   Icons.admin_panel_settings,
@@ -137,7 +137,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         const Text(
-                          'Authorized personnel only',
+                          'Secure access for parking enforcement',
                           style: TextStyle(color: AppTheme.textSecondary),
                           textAlign: TextAlign.center,
                         ),
@@ -166,6 +166,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         TextField(
                           controller: _phoneController,
                           focusNode: _phoneFocusNode,
+                          autofillHints: const [AutofillHints.telephoneNumber],
                           decoration: InputDecoration(
                             labelText: 'Phone number',
                             prefixIcon: const Icon(Icons.phone_rounded),
@@ -185,6 +186,7 @@ class _LoginScreenState extends State<LoginScreen> {
                         const SizedBox(height: 14),
                         TextField(
                           controller: _passwordController,
+                          autofillHints: const [AutofillHints.password],
                           decoration: InputDecoration(
                             labelText: 'Password',
                             prefixIcon: const Icon(Icons.lock_outline_rounded),

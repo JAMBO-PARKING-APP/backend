@@ -387,24 +387,45 @@ class _DashboardScreenState extends State<DashboardScreen> {
         bottom: 12,
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        gradient: const LinearGradient(
+          colors: [AppTheme.primaryDark, AppTheme.primaryColor],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: const BorderRadius.vertical(bottom: Radius.circular(22)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
+            color: AppTheme.primaryDark.withValues(alpha: 0.12),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          const Text(
-            'Space Patrol',
-            style: TextStyle(
-              color: AppTheme.textPrimary,
-              fontWeight: FontWeight.w800,
-              fontSize: 20,
+          const Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Space Patrol',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                  ),
+                ),
+                SizedBox(height: 3),
+                Text(
+                  'ZONE MONITORING',
+                  style: TextStyle(
+                    color: Colors.white70,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 10,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ],
             ),
           ),
           GestureDetector(
@@ -417,10 +438,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
   }
 
   Widget _buildDutyStatusChip(OfficerProvider provider) {
+    final backgroundColor = provider.isOnline
+        ? AppTheme.successColor
+        : AppTheme.accentSoft;
+    final foregroundColor = provider.isOnline
+        ? Colors.white
+        : AppTheme.primaryDark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
-        color: provider.isOnline ? AppTheme.successColor : Colors.white24,
+        color: backgroundColor,
         borderRadius: BorderRadius.circular(30),
         boxShadow: provider.isOnline
             ? [
@@ -437,16 +464,16 @@ class _DashboardScreenState extends State<DashboardScreen> {
           Container(
             width: 8,
             height: 8,
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: foregroundColor,
               shape: BoxShape.circle,
             ),
           ),
           const SizedBox(width: 8),
           Text(
             provider.isOnline ? 'ON DUTY' : 'GO ONLINE',
-            style: const TextStyle(
-              color: Colors.white,
+            style: TextStyle(
+              color: foregroundColor,
               fontWeight: FontWeight.w800,
               fontSize: 12,
             ),

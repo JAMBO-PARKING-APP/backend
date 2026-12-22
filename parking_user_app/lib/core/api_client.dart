@@ -164,6 +164,13 @@ class ApiClient {
     return await dio.get(path, queryParameters: queryParameters);
   }
 
+  Future<Response<List<int>>> getBytes(String path) async {
+    return await dio.get<List<int>>(
+      path,
+      options: Options(responseType: ResponseType.bytes),
+    );
+  }
+
   Future<Response> post(String path, {dynamic data}) async {
     return await dio.post(path, data: data);
   }

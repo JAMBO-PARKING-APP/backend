@@ -174,6 +174,37 @@ class SetDefaultPaymentMethodAPIView(APIView):
                 'error': 'Payment method not found'
             }, status=status.HTTP_404_NOT_FOUND)
 
+class RemovePaymentMethodAPIView(APIView):
+    """Deactivate a saved payment method without deleting transaction history."""
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def delete(self, request, pk):
+        payment_method = request.user.payment_methods.select_for_update().filter(
+            id=pk,
+            is_active=True,
+        ).first()
+        if payment_method is None:
+            return Response(
+                {'error': 'Payment method not found'},
+                status=status.HTTP_404_NOT_FOUND,
+            )
+
+        was_default = payment_method.is_default
+        payment_method.is_active = False
+        payment_method.is_default = False
+        payment_method.save(update_fields=['is_active', 'is_default'])
+
+        if was_default:
+            replacement = request.user.payment_methods.filter(
+                is_active=True,
+            ).order_by('-created_at').first()
+            if replacement:
+                replacement.is_default = True
+                replacement.save(update_fields=['is_default'])
+
+        return Response({'message': 'Payment method removed'}, status=status.HTTP_200_OK)
+
 class CreatePaymentAPIView(APIView):
     """Create a payment transaction"""
     permission_classes = [IsAuthenticated]

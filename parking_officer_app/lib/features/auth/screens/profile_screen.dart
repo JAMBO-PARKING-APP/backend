@@ -37,20 +37,20 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
               _buildSliverHeader(user),
               SliverToBoxAdapter(
                 child: Padding(
-                  padding: const EdgeInsets.all(24.0),
+                  padding: const EdgeInsets.fromLTRB(18, 22, 18, 36),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildSectionLabel('ADMINISTRATIVE STATUS'),
-                      const SizedBox(height: 16),
+                      _buildSectionLabel('Duty status'),
+                      const SizedBox(height: 12),
                       _buildStatusConsole(officerProvider),
-                      const SizedBox(height: 32),
-                      _buildSectionLabel('ACCOUNT INFORMATION'),
-                      const SizedBox(height: 16),
+                      const SizedBox(height: 24),
+                      _buildSectionLabel('Account information'),
+                      const SizedBox(height: 12),
                       _buildInfoGrid(user),
-                      const SizedBox(height: 48),
+                      const SizedBox(height: 28),
                       _buildLogoutButton(context),
-                      const SizedBox(height: 48),
+                      const SizedBox(height: 24),
                     ],
                   ),
                 ),
@@ -69,9 +69,7 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
       backgroundColor: AppTheme.primaryColor,
       flexibleSpace: FlexibleSpaceBar(
         background: Container(
-          decoration: const BoxDecoration(
-            color: AppTheme.primaryDark,
-          ),
+          decoration: const BoxDecoration(color: AppTheme.primaryDark),
           child: Stack(
             children: [
               Positioned(
@@ -102,7 +100,7 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
                             : null,
                         child: user.profilePhoto == null
                             ? Text(
-                                user.firstName[0].toUpperCase(),
+                                _initials(user),
                                 style: const TextStyle(
                                   fontSize: 40,
                                   color: AppTheme.primaryColor,
@@ -114,7 +112,7 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      user.fullName.toUpperCase(),
+                      user.fullName,
                       style: const TextStyle(
                         color: Colors.white,
                         fontWeight: FontWeight.bold,
@@ -123,7 +121,7 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
                       ),
                     ),
                     Text(
-                      'OFFICER ID: ${user.phone.substring(user.phone.length - 4)}',
+                      'Officer ID · ${_officerId(user)}',
                       style: TextStyle(
                         color: Colors.white.withValues(alpha: 0.8),
                         fontWeight: FontWeight.w500,
@@ -148,8 +146,8 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
         style: TextStyle(
           fontSize: 12,
           fontWeight: FontWeight.bold,
-          color: Colors.grey.shade400,
-          letterSpacing: 1.5,
+          color: AppTheme.textSecondary,
+          letterSpacing: 0.6,
         ),
       ),
     );
@@ -169,8 +167,12 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               const Text(
-                'OPERATIONAL STATUS',
-                style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
+                'Duty availability',
+                style: TextStyle(
+                  color: AppTheme.textPrimary,
+                  fontWeight: FontWeight.w800,
+                  fontSize: 14,
+                ),
               ),
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -184,11 +186,11 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
-                  provider.isOnline ? 'ACTIVE' : 'INACTIVE',
+                  provider.isOnline ? 'ON DUTY' : 'OFF DUTY',
                   style: TextStyle(
                     color: provider.isOnline
                         ? AppTheme.successColor
-                        : Colors.grey,
+                        : AppTheme.textSecondary,
                     fontWeight: FontWeight.w900,
                     fontSize: 10,
                   ),
@@ -199,7 +201,7 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
           const Divider(height: 32),
           _buildConsoleRow(
             Icons.login_rounded,
-            'DUTY START',
+            'Started',
             provider.officerStatus?.wentOnlineAt != null
                 ? _formatTimeFull(provider.officerStatus!.wentOnlineAt!)
                 : 'N/A',
@@ -207,7 +209,7 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
           const SizedBox(height: 16),
           _buildConsoleRow(
             Icons.logout_rounded,
-            'DUTY END',
+            'Ended',
             provider.officerStatus?.wentOfflineAt != null
                 ? _formatTimeFull(provider.officerStatus!.wentOfflineAt!)
                 : 'N/A',
@@ -216,15 +218,16 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
       ),
     );
   }
+
   Widget _buildConsoleRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: Colors.grey[400]),
+        Icon(icon, size: 18, color: AppTheme.primarySoft),
         const SizedBox(width: 12),
         Text(
           label,
           style: TextStyle(
-            color: Colors.grey[600],
+            color: AppTheme.textSecondary,
             fontWeight: FontWeight.w600,
             fontSize: 12,
           ),
@@ -238,7 +241,6 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
     );
   }
 
-
   Widget _buildInfoGrid(dynamic user) {
     return Container(
       padding: const EdgeInsets.all(24),
@@ -248,34 +250,35 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
       ),
       child: Column(
         children: [
-          _buildInfoItem('EMAIL ARCHIVE', user.email ?? 'UNSET'),
+          _buildInfoItem('Email', user.email ?? 'Not provided'),
           const SizedBox(height: 16),
-          _buildInfoItem('SYSTEM ROLE', user.role.toUpperCase()),
+          _buildInfoItem('Role', user.role.toString()),
           const SizedBox(height: 16),
-          _buildInfoItem('PHONE LINK', user.phone),
+          _buildInfoItem('Phone', user.phone.toString()),
         ],
       ),
     );
   }
 
   Widget _buildInfoItem(String label, String value) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
-          style: TextStyle(
-            color: Colors.grey[500],
-            fontWeight: FontWeight.w900,
-            fontSize: 10,
+          style: const TextStyle(
+            color: AppTheme.textSecondary,
+            fontWeight: FontWeight.w700,
+            fontSize: 12,
           ),
         ),
+        const SizedBox(height: 4),
         Text(
           value,
           style: const TextStyle(
             fontWeight: FontWeight.w700,
             fontSize: 13,
-            color: AppTheme.primaryColor,
+            color: AppTheme.textPrimary,
           ),
         ),
       ],
@@ -300,6 +303,17 @@ class _OfficerProfileScreenState extends State<OfficerProfileScreen> {
 
   String _formatTimeFull(DateTime time) {
     return DateFormat('MMM d, HH:mm').format(time);
+  }
+
+  String _initials(dynamic user) {
+    final firstName = user.firstName?.toString().trim() ?? '';
+    return firstName.isEmpty ? 'O' : firstName[0].toUpperCase();
+  }
+
+  String _officerId(dynamic user) {
+    final phone = user.phone?.toString() ?? '';
+    if (phone.isEmpty) return 'Unavailable';
+    return phone.length <= 4 ? phone : phone.substring(phone.length - 4);
   }
 
   void _showLogoutDialog(BuildContext context) {
