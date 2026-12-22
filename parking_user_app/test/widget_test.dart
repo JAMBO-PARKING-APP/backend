@@ -11,6 +11,7 @@ import 'package:parking_user_app/core/widgets/duration_knob.dart';
 import 'package:parking_user_app/core/providers/connectivity_provider.dart';
 import 'package:parking_user_app/core/settings_provider.dart';
 import 'package:parking_user_app/main.dart';
+import 'package:parking_user_app/features/parking/models/parking_session_model.dart';
 import 'package:parking_user_app/features/parking/models/zone_model.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -86,6 +87,33 @@ void main() {
     expect(changedMinutes, 150);
   });
 
+  testWidgets('parking duration dial rejects times under fifteen minutes', (
+    WidgetTester tester,
+  ) async {
+    int? changedMinutes;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: DurationKnob(
+            minutes: 15,
+            minMinutes: 15,
+            maxMinutes: 180,
+            onChanged: (value) => changedMinutes = value,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.text('TAP TO EDIT'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField), '10');
+    await tester.tap(find.text('Apply'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('Enter a value from 15 to 180.'), findsOneWidget);
+    expect(changedMinutes, isNull);
+  });
+
   test('zone payload preserves its local currency and reservation rules', () {
     final hotel = Zone.fromJson({
       'id': 'hotel-zone',
@@ -97,6 +125,15 @@ void main() {
       'radius_meters': 250,
       'currency': 'EUR',
       'currency_symbol': '€',
+      'description': 'Garage below the hotel.',
+      'slots': [
+        {
+          'id': 'slot-1',
+          'slot_code': 'A-01',
+          'status': 'available',
+          'slot_type': 'electric',
+        },
+      ],
     });
     final publicPaidZone = Zone.fromJson({
       'id': 'paid-zone',
@@ -113,7 +150,32 @@ void main() {
     expect(hotel.radiusMeters, 250);
     expect(hotel.currencyCode, 'EUR');
     expect(hotel.currencySymbol, '€');
+    expect(hotel.description, 'Garage below the hotel.');
+    expect(hotel.slots.single.code, 'A-01');
+    expect(hotel.slots.single.isAvailable, isTrue);
     expect(publicPaidZone.isReservable, isFalse);
+  });
+
+  test('parking session payload exposes rate and extension limit', () {
+    final session = ParkingSession.fromJson({
+      'id': 'session-1',
+      'vehicle_plate': 'ABC123',
+      'start_time': '2026-12-22T10:00:00Z',
+      'planned_end_time': '2026-12-22T11:00:00Z',
+      'duration_minutes': 60,
+      'estimated_cost': '7.50',
+      'status': 'active',
+      'can_extend': true,
+      'hourly_rate': '7.50',
+      'max_duration_hours': 4,
+      'currency': 'EUR',
+      'currency_symbol': '€',
+    });
+
+    expect(session.hourlyRate, 7.5);
+    expect(session.maxDurationHours, 4);
+    expect(session.canExtend, isTrue);
+    expect(session.currencyCode, 'EUR');
   });
 
   testWidgets('user app root can be built', (WidgetTester tester) async {

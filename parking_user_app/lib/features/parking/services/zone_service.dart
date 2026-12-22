@@ -28,11 +28,40 @@ class ZoneService {
 
   Future<List<Zone>> searchZones(String query) => getZones(search: query);
 
-  Future<Zone?> getZoneDetail(String zoneId) async {
+  Future<Zone> getZoneDetail(String zoneId) async {
     final response = await _apiClient.get('user/zones/$zoneId/');
     if (response.data is! Map) {
       throw const FormatException('The zone detail response was invalid.');
     }
     return Zone.fromJson((response.data as Map).cast<String, dynamic>());
   }
+
+  Future<ZoneCurrentRate> getCurrentRate(String zoneId) async {
+    final response = await _apiClient.get('user/zones/$zoneId/current-rate/');
+    final payload = response.data;
+    if (payload is! Map) {
+      throw const FormatException(
+        'The current zone rate response was invalid.',
+      );
+    }
+
+    final currentRate = double.tryParse(
+      payload['current_rate']?.toString() ?? '',
+    );
+    if (currentRate == null) {
+      throw const FormatException('The current zone rate was missing.');
+    }
+
+    return ZoneCurrentRate(
+      hourlyRate: currentRate,
+      isDynamic: payload['supports_dynamic_pricing'] == true,
+    );
+  }
+}
+
+class ZoneCurrentRate {
+  const ZoneCurrentRate({required this.hourlyRate, required this.isDynamic});
+
+  final double hourlyRate;
+  final bool isDynamic;
 }

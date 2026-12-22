@@ -23,6 +23,7 @@ import 'package:parking_user_app/features/parking/providers/parking_session_prov
 import 'package:parking_user_app/features/parking/providers/reservation_provider.dart';
 import 'package:parking_user_app/features/parking/providers/zone_provider.dart';
 import 'package:parking_user_app/features/parking/screens/session_detail_screen.dart';
+import 'package:parking_user_app/features/parking/screens/zone_detail_screen.dart';
 import 'package:parking_user_app/features/payments/screens/wallet_screen.dart';
 import 'package:parking_user_app/features/rewards/screens/rewards_screen.dart';
 import 'package:parking_user_app/features/support/screens/support_screen.dart';
@@ -105,7 +106,11 @@ class _AppShellScreenState extends State<AppShellScreen> {
     );
   }
 
-  Future<void> _startParking(Zone zone) async {
+  Future<void> _startParking(
+    Zone zone, {
+    String? slotId,
+    double? hourlyRate,
+  }) async {
     final vehicles = context.read<VehicleProvider>().vehicles;
     if (vehicles.isEmpty) {
       _showMessage('Add a vehicle to your profile before starting parking.');
@@ -113,7 +118,12 @@ class _AppShellScreenState extends State<AppShellScreen> {
     }
     final selection = await showDialog<_SessionSelection>(
       context: context,
-      builder: (context) => _SessionDialog(zone: zone, vehicles: vehicles),
+      builder: (context) => _SessionDialog(
+        zone: zone,
+        vehicles: vehicles,
+        selectedSlotId: slotId,
+        hourlyRate: hourlyRate ?? zone.hourlyRate,
+      ),
     );
     if (selection == null || !mounted) return;
     final location = await LocationService().getCurrentPosition(
@@ -128,6 +138,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
     final success = await context.read<ParkingSessionProvider>().startSession(
       vehicleId: selection.vehicleId,
       zoneId: zone.id,
+      slotId: selection.slotId,
       durationMinutes: selection.durationMinutes,
       latitude: position.latitude,
       longitude: position.longitude,
@@ -296,7 +307,8 @@ bool _hasCoordinates(Zone zone) =>
 class _ExploreTab extends StatefulWidget {
   const _ExploreTab({required this.onStartParking, required this.onLocate});
 
-  final ValueChanged<Zone> onStartParking;
+  final Future<void> Function(Zone zone, {String? slotId, double? hourlyRate})
+  onStartParking;
   final Future<void> Function() onLocate;
 
   @override
@@ -366,6 +378,18 @@ class _ExploreTabState extends State<_ExploreTab> {
     } finally {
       if (mounted) setState(() => _isSearching = false);
     }
+  }
+
+  Future<void> _openZoneDetails(Zone zone) async {
+    final selection = await Navigator.of(context).push<ZoneStartSelection>(
+      MaterialPageRoute(builder: (_) => ZoneDetailScreen(zone: zone)),
+    );
+    if (selection == null || !mounted) return;
+    await widget.onStartParking(
+      selection.zone,
+      slotId: selection.slotId,
+      hourlyRate: selection.hourlyRate,
+    );
   }
 
   @override
@@ -591,7 +615,7 @@ class _ExploreTabState extends State<_ExploreTab> {
                     zones: visibleZones,
                     userLocation: zones.userLocation,
                     searchCenter: _mapCenter,
-                    onSelectZone: widget.onStartParking,
+                    onSelectZone: _openZoneDetails,
                   ),
                   const SizedBox(height: 7),
                   Text(
@@ -650,7 +674,7 @@ class _ExploreTabState extends State<_ExploreTab> {
               ...visibleZones.map(
                 (zone) => _ParkingZoneCard(
                   zone: zone,
-                  onStartParking: () => widget.onStartParking(zone),
+                  onOpenDetails: () => unawaited(_openZoneDetails(zone)),
                 ),
               ),
           ],
@@ -671,7 +695,7 @@ class _NearbyParkingMap extends StatelessWidget {
   final List<Zone> zones;
   final LatLng? userLocation;
   final LatLng? searchCenter;
-  final ValueChanged<Zone> onSelectZone;
+  final Future<void> Function(Zone) onSelectZone;
 
   @override
   Widget build(BuildContext context) {
@@ -713,7 +737,7 @@ class _NearbyParkingMap extends StatelessWidget {
           height: 62,
           alignment: Alignment.topCenter,
           child: GestureDetector(
-            onTap: () => onSelectZone(zone),
+            onTap: () => unawaited(onSelectZone(zone)),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
@@ -849,10 +873,10 @@ class _HeroMetric extends StatelessWidget {
 }
 
 class _ParkingZoneCard extends StatelessWidget {
-  const _ParkingZoneCard({required this.zone, required this.onStartParking});
+  const _ParkingZoneCard({required this.zone, required this.onOpenDetails});
 
   final Zone zone;
-  final VoidCallback onStartParking;
+  final VoidCallback onOpenDetails;
 
   @override
   Widget build(BuildContext context) {
@@ -998,9 +1022,9 @@ class _ParkingZoneCard extends StatelessWidget {
             SizedBox(
               width: double.infinity,
               child: FilledButton.icon(
-                onPressed: hasSpaces ? onStartParking : null,
+                onPressed: onOpenDetails,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: Text(hasSpaces ? 'Park here' : 'No spaces available'),
+                label: const Text('View parking details'),
               ),
             ),
           ],
@@ -1442,17 +1466,25 @@ class _EmptyReservations extends StatelessWidget {
 }
 
 class _SessionSelection {
-  const _SessionSelection(this.vehicleId, this.durationMinutes);
+  const _SessionSelection(this.vehicleId, this.durationMinutes, this.slotId);
 
   final String vehicleId;
   final int durationMinutes;
+  final String? slotId;
 }
 
 class _SessionDialog extends StatefulWidget {
-  const _SessionDialog({required this.zone, required this.vehicles});
+  const _SessionDialog({
+    required this.zone,
+    required this.vehicles,
+    required this.hourlyRate,
+    this.selectedSlotId,
+  });
 
   final Zone zone;
   final List<VehicleModel> vehicles;
+  final String? selectedSlotId;
+  final double hourlyRate;
 
   @override
   State<_SessionDialog> createState() => _SessionDialogState();
@@ -1467,7 +1499,7 @@ class _SessionDialogState extends State<_SessionDialog> {
   @override
   void initState() {
     super.initState();
-    _durationMinutes = _durationMinutes.clamp(1, _maxDurationMinutes).toInt();
+    _durationMinutes = _durationMinutes.clamp(15, _maxDurationMinutes).toInt();
   }
 
   @override
@@ -1590,7 +1622,30 @@ class _SessionDialogState extends State<_SessionDialog> {
                           setState(() => _durationMinutes = minutes),
                     ),
                   ),
-                  if (widget.zone.hourlyRate > 0) ...[
+                  if (widget.selectedSlotId != null) ...[
+                    const SizedBox(height: 12),
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: AppTheme.surfaceColor,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.local_parking_rounded,
+                            color: AppTheme.primaryColor,
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            'Selected space: ${widget.zone.slots.firstWhere((slot) => slot.id == widget.selectedSlotId).code}',
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                  if (widget.hourlyRate > 0) ...[
                     const SizedBox(height: 14),
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -1619,10 +1674,7 @@ class _SessionDialogState extends State<_SessionDialog> {
                           Text(
                             formatZoneCurrency(
                               context,
-                              amount:
-                                  widget.zone.hourlyRate *
-                                  _durationMinutes /
-                                  60,
+                              amount: widget.hourlyRate * _durationMinutes / 60,
                               currencyCode: widget.zone.currencyCode,
                               currencySymbol: widget.zone.currencySymbol,
                             ),
@@ -1637,9 +1689,13 @@ class _SessionDialogState extends State<_SessionDialog> {
                   ],
                   const SizedBox(height: 18),
                   FilledButton.icon(
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pop(_SessionSelection(_vehicleId, _durationMinutes)),
+                    onPressed: () => Navigator.of(context).pop(
+                      _SessionSelection(
+                        _vehicleId,
+                        _durationMinutes,
+                        widget.selectedSlotId,
+                      ),
+                    ),
                     icon: const Icon(Icons.arrow_forward_rounded),
                     label: const Text('Start parking'),
                   ),
@@ -1993,11 +2049,12 @@ class _DurationSelector extends StatelessWidget {
         DurationKnob(
           minutes: durationMinutes,
           maxMinutes: maxDurationMinutes,
+          minMinutes: 15,
           onChanged: onChanged,
         ),
         Text(
           'Tap or drag the dial to set your duration. Tap the center to enter '
-          'minutes (1–$maxDurationMinutes).',
+          'minutes (15–$maxDurationMinutes).',
           style: Theme.of(context).textTheme.bodySmall,
           textAlign: TextAlign.center,
         ),
@@ -2043,7 +2100,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
   @override
   void initState() {
     super.initState();
-    _durationMinutes = _durationMinutes.clamp(1, _maxDurationMinutes).toInt();
+    _durationMinutes = _durationMinutes.clamp(15, _maxDurationMinutes).toInt();
   }
 
   @override
@@ -2073,7 +2130,7 @@ class _ReservationDialogState extends State<_ReservationDialog> {
                   setState(() {
                     _zoneId = value;
                     _durationMinutes = _durationMinutes
-                        .clamp(1, _maxDurationMinutes)
+                        .clamp(15, _maxDurationMinutes)
                         .toInt();
                   });
                 }
@@ -2102,6 +2159,13 @@ class _ReservationDialogState extends State<_ReservationDialog> {
               onChanged: (minutes) =>
                   setState(() => _durationMinutes = minutes),
             ),
+            if (_selectedZone.hourlyRate > 0) ...[
+              const SizedBox(height: 14),
+              _ReservationPriceBreakdown(
+                zone: _selectedZone,
+                durationMinutes: _durationMinutes,
+              ),
+            ],
             const SizedBox(height: 8),
             OutlinedButton.icon(
               onPressed: _chooseStartTime,
@@ -2169,8 +2233,86 @@ class _ReservationDialogState extends State<_ReservationDialog> {
   }
 }
 
+class _ReservationPriceBreakdown extends StatelessWidget {
+  const _ReservationPriceBreakdown({
+    required this.zone,
+    required this.durationMinutes,
+  });
+
+  final Zone zone;
+  final int durationMinutes;
+
+  @override
+  Widget build(BuildContext context) {
+    final parking =
+        (zone.hourlyRate * durationMinutes / 60 * 100).roundToDouble() / 100;
+    final serviceFee = (parking * 0.05 * 100).roundToDouble() / 100;
+    final total = parking + serviceFee;
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: AppTheme.accentSoft,
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: Column(
+        children: [
+          _PriceLine(label: 'Parking', amount: parking, zone: zone),
+          const SizedBox(height: 7),
+          _PriceLine(label: 'Service fee (5%)', amount: serviceFee, zone: zone),
+          const Divider(height: 18),
+          _PriceLine(
+            label: AppLocalizations.of(context).estimatedTotal,
+            amount: total,
+            zone: zone,
+            isEmphasized: true,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PriceLine extends StatelessWidget {
+  const _PriceLine({
+    required this.label,
+    required this.amount,
+    required this.zone,
+    this.isEmphasized = false,
+  });
+
+  final String label;
+  final double amount;
+  final Zone zone;
+  final bool isEmphasized;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+    children: [
+      Text(
+        label,
+        style: TextStyle(
+          fontWeight: isEmphasized ? FontWeight.w800 : FontWeight.w500,
+        ),
+      ),
+      Text(
+        formatZoneCurrency(
+          context,
+          amount: amount,
+          currencyCode: zone.currencyCode,
+          currencySymbol: zone.currencySymbol,
+        ),
+        style: TextStyle(
+          color: isEmphasized ? AppTheme.primaryDark : AppTheme.textPrimary,
+          fontWeight: isEmphasized ? FontWeight.w900 : FontWeight.w600,
+        ),
+      ),
+    ],
+  );
+}
+
 int _maximumDurationMinutes(Zone zone) =>
-    (zone.maxDurationHours * 60).round().clamp(1, 360).toInt();
+    (zone.maxDurationHours * 60).round().clamp(15, 1440).toInt();
 
 class _EmptyState extends StatelessWidget {
   const _EmptyState({

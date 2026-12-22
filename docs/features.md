@@ -9,12 +9,12 @@ This document provides a comprehensive list of all features available in the JAM
 The primary interface for vehicle owners to manage their parking lifecycle.
 
 ### 🅿️ Parking Management
-- **Live Zone Map**: Real-time visualization of parking zones with dynamic availability indicators.
-- **Smart Session Start**: Start a session by selecting a zone, vehicle, and duration. Supports automated geofence verification.
-- **Dynamic Timer**: A live countdown timer with glassmorphic aesthetics that keeps the user informed of remaining time.
-- **Auto-Extension**: One-tap session extension before expiry.
-- **Find My Car**: Detailed map marker showing exactly where the vehicle was left.
-- **QR Receipting**: Digital QR code generated for every session for quick officer verification.
+- **Zone Discovery**: Search available parking zones, compare distance and capacity, and view the zone on a map.
+- **Zone Details**: Review the current hourly rate, availability, maximum stay, and selectable spaces before starting.
+- **Session Start**: Choose a vehicle and duration (minimum 15 minutes); the server validates capacity, zone limits, and the current rate.
+- **Session Management**: View the live countdown, end a session, or extend it in 15-minute increments when the space and zone allow it.
+- **Reservations**: Book enabled private or event zones; public paid-parking zones are not reservable.
+- **QR Pass**: Show the session QR code to an officer for verification.
 
 ### 💰 Financials & Wallet
 - **Managed Wallet**: Secure digital wallet for instant payments and refunds.
@@ -26,7 +26,7 @@ The primary interface for vehicle owners to manage their parking lifecycle.
 - **Geofence Alerts**: Instant "Don't Forget" notifications if the user moves >1km away from an active session.
 - **Expiry Warnings**: Push notifications at 10, 5, and 1 minute before session end.
 - **Leave Prompts**: Location-aware alerts asking users to vacate the spot if they are still within the zone radius post-session.
-- **i18n Support**: Full localization in English, Luganda, Swahili, German, and Arabic.
+- **Language Selection**: English, French, Swahili, Spanish, German, and Arabic are selectable; some screens still contain untranslated text.
 
 ---
 

@@ -7,6 +7,7 @@ class Zone {
   final int totalSlots;
   final int availableSlots;
   final int occupiedSlots;
+  final String description;
   final String? imageUrl;
   final String? googleMapsUrl;
   final double? distanceKm;
@@ -17,6 +18,7 @@ class Zone {
   final bool supportsReservations;
   final String currencyCode;
   final String currencySymbol;
+  final List<ParkingSlotModel> slots;
 
   Zone({
     required this.id,
@@ -27,6 +29,7 @@ class Zone {
     required this.totalSlots,
     required this.availableSlots,
     required this.occupiedSlots,
+    this.description = '',
     this.imageUrl,
     this.googleMapsUrl,
     this.distanceKm,
@@ -37,6 +40,7 @@ class Zone {
     this.supportsReservations = false,
     this.currencyCode = 'UGX',
     this.currencySymbol = 'UGX',
+    this.slots = const [],
   });
 
   factory Zone.fromJson(Map<String, dynamic> json) {
@@ -51,6 +55,7 @@ class Zone {
         ? json['supports_reservations'] as bool
         : zoneType != 'company';
     final currencyCode = json['currency']?.toString() ?? 'UGX';
+    final slotPayload = json['slots'];
 
     String? imageFrom(dynamic value) {
       final v = value?.toString();
@@ -64,9 +69,12 @@ class Zone {
       code: json['code'] ?? '',
       latitude: double.tryParse(json['latitude']?.toString() ?? '0') ?? 0.0,
       longitude: double.tryParse(json['longitude']?.toString() ?? '0') ?? 0.0,
-      totalSlots: parseInt(json['total_slots'] ?? json['capacity']),
+      totalSlots: parseInt(json['total_slots']) > 0
+          ? parseInt(json['total_slots'])
+          : parseInt(json['capacity']),
       availableSlots: parseInt(json['available_slots']),
       occupiedSlots: parseInt(json['occupied_slots']),
+      description: json['description']?.toString() ?? '',
       imageUrl: imageFrom(json['zone_image']),
       googleMapsUrl: json['google_maps_url'],
       distanceKm: null,
@@ -80,6 +88,15 @@ class Zone {
       supportsReservations: supportsReservations,
       currencyCode: currencyCode,
       currencySymbol: json['currency_symbol']?.toString() ?? currencyCode,
+      slots: slotPayload is List
+          ? slotPayload
+                .whereType<Map>()
+                .map(
+                  (slot) =>
+                      ParkingSlotModel.fromJson(slot.cast<String, dynamic>()),
+                )
+                .toList(growable: false)
+          : const [],
     );
   }
 
@@ -95,6 +112,7 @@ class Zone {
     int? totalSlots,
     int? availableSlots,
     int? occupiedSlots,
+    String? description,
     String? imageUrl,
     String? googleMapsUrl,
     double? distanceKm,
@@ -105,6 +123,7 @@ class Zone {
     bool? supportsReservations,
     String? currencyCode,
     String? currencySymbol,
+    List<ParkingSlotModel>? slots,
   }) {
     return Zone(
       id: id ?? this.id,
@@ -115,6 +134,7 @@ class Zone {
       totalSlots: totalSlots ?? this.totalSlots,
       availableSlots: availableSlots ?? this.availableSlots,
       occupiedSlots: occupiedSlots ?? this.occupiedSlots,
+      description: description ?? this.description,
       imageUrl: imageUrl ?? this.imageUrl,
       googleMapsUrl: googleMapsUrl ?? this.googleMapsUrl,
       distanceKm: distanceKm ?? this.distanceKm,
@@ -125,6 +145,32 @@ class Zone {
       supportsReservations: supportsReservations ?? this.supportsReservations,
       currencyCode: currencyCode ?? this.currencyCode,
       currencySymbol: currencySymbol ?? this.currencySymbol,
+      slots: slots ?? this.slots,
+    );
+  }
+}
+
+class ParkingSlotModel {
+  const ParkingSlotModel({
+    required this.id,
+    required this.code,
+    required this.status,
+    required this.type,
+  });
+
+  final String id;
+  final String code;
+  final String status;
+  final String type;
+
+  bool get isAvailable => status.toLowerCase() == 'available';
+
+  factory ParkingSlotModel.fromJson(Map<String, dynamic> json) {
+    return ParkingSlotModel(
+      id: json['id']?.toString() ?? '',
+      code: json['slot_code']?.toString() ?? '',
+      status: json['status']?.toString() ?? 'unknown',
+      type: json['slot_type']?.toString() ?? 'regular',
     );
   }
 }

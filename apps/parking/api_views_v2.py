@@ -23,6 +23,7 @@ from .models import Zone, ParkingSlot, ParkingSession, Reservation, ZoneApplicat
 from .serializers_v2 import (
     ZoneListSerializer, ZoneDetailSerializer, ParkingSessionSerializer,
     ReservationSerializer, StartParkingSerializer, EndParkingSerializer,
+    ExtendParkingSerializer,
     CreateReservationSerializer, ZoneApplicationSerializer, OwnerZoneSerializer,
     PricingRuleSerializer, TimeBasedPricingRuleSerializer, DemandBasedPricingRuleSerializer,
     SpecialEventPricingRuleSerializer, ZoneEditSerializer
@@ -247,6 +248,16 @@ class StartParkingAPIView(APIView):
                 )
             duration_hours = float(serializer.validated_data.get('duration_hours', 1))
             logger = logging.getLogger(__name__)
+            if duration_hours > zone.max_duration_hours:
+                return Response(
+                    {
+                        'error': (
+                            f'The maximum parking duration in this zone is '
+                            f'{zone.max_duration_hours} hours.'
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
             
             active_session = ParkingSession.objects.filter(
                 vehicle=vehicle,
@@ -266,7 +277,8 @@ class StartParkingAPIView(APIView):
             
             parking_slot = None
             slot_id = serializer.validated_data.get('slot_id')
-            planned_end = timezone.now() + timedelta(hours=duration_hours)
+            session_start = timezone.now()
+            planned_end = session_start + timedelta(hours=duration_hours)
             can_extend = True
             
             if slot_id:
@@ -332,8 +344,10 @@ class StartParkingAPIView(APIView):
                             'error': 'All available slots have upcoming reservations that overlap with your duration. Please try a shorter duration.'
                         }, status=status.HTTP_400_BAD_REQUEST)
 
-            planned_end = timezone.now() + timedelta(hours=duration_hours)
-            estimated_cost = zone.hourly_rate * Decimal(str(duration_hours))
+            hourly_rate = zone.get_current_hourly_rate(session_start)
+            estimated_cost = (
+                hourly_rate * Decimal(str(duration_hours))
+            ).quantize(Decimal('0.01'))
             logger.debug("Starting parking: user=%s vehicle=%s zone=%s duration_hours=%s planned_end=%s estimated_cost=%s",
                          request.user.id, vehicle.id, zone.id, duration_hours, planned_end.isoformat(), str(estimated_cost))
             
@@ -358,6 +372,7 @@ class StartParkingAPIView(APIView):
                         vehicle=vehicle,
                         zone=zone,
                         parking_slot=parking_slot,
+                        start_time=session_start,
                         planned_end_time=planned_end,
                         estimated_cost=estimated_cost,
                         status=ParkingStatus.ACTIVE,
@@ -485,13 +500,12 @@ class ExtendParkingAPIView(APIView):
     
     @transaction.atomic
     def post(self, request):
-        session_id = request.data.get('session_id')
-        additional_hours = float(request.data.get('additional_hours', 1))
-        
-        if not session_id:
-            return Response({
-                'error': 'session_id is required'
-            }, status=status.HTTP_400_BAD_REQUEST)
+        serializer = ExtendParkingSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        session_id = serializer.validated_data['session_id']
+        additional_hours_decimal = serializer.validated_data['additional_hours']
         
         try:
             session = ParkingSession.objects.get(
@@ -505,8 +519,26 @@ class ExtendParkingAPIView(APIView):
                     'error': 'This session cannot be extended because the slot is reserved for another user.'
                 }, status=status.HTTP_400_BAD_REQUEST)
             
-            additional_hours_decimal = Decimal(str(additional_hours))
-            additional_cost = session.zone.hourly_rate * additional_hours_decimal
+            extension = timedelta(hours=float(additional_hours_decimal))
+            extended_end_time = session.planned_end_time + extension
+            if (
+                extended_end_time - session.start_time
+                > timedelta(hours=session.zone.max_duration_hours)
+            ):
+                return Response(
+                    {
+                        'error': (
+                            f'The maximum parking duration in this zone is '
+                            f'{session.zone.max_duration_hours} hours.'
+                        )
+                    },
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+
+            hourly_rate = session.zone.get_current_hourly_rate(session.start_time)
+            additional_cost = (
+                hourly_rate * additional_hours_decimal
+            ).quantize(Decimal('0.01'))
             
             user = request.user
             if user.wallet_balance < additional_cost:
@@ -517,16 +549,23 @@ class ExtendParkingAPIView(APIView):
             wallet_tx = user.adjust_wallet_balance(
                 -additional_cost,
                 transaction_type='payment',
-                description=f"Extension of {additional_hours}h for {session.zone.name}"
+                description=(
+                    f"Extension of {additional_hours_decimal}h for "
+                    f"{session.zone.name}"
+                )
             )
             wallet_tx.metadata.update({'session_id': str(session.id), 'type': 'extension'})
             wallet_tx.save(update_fields=['metadata'])
-            session.planned_end_time += timedelta(hours=additional_hours)
+            session.planned_end_time = extended_end_time
             session.estimated_cost += additional_cost
             session.save()
             
             from apps.notifications.notification_triggers import notify_parking_extended
-            notify_parking_extended(session, additional_hours, additional_cost)
+            notify_parking_extended(
+                session,
+                float(additional_hours_decimal),
+                additional_cost,
+            )
             
             return Response({
                 'message': 'Parking session extended successfully',

@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:parking_user_app/core/app_theme.dart';
 import 'package:parking_user_app/core/currency_formatter.dart';
 import 'package:parking_user_app/core/localizations.dart';
+import 'package:parking_user_app/core/widgets/duration_knob.dart';
 import 'package:parking_user_app/features/parking/models/parking_session_model.dart';
 import 'package:parking_user_app/features/parking/providers/parking_session_provider.dart';
 import 'package:provider/provider.dart';
@@ -23,17 +24,29 @@ class ParkingSessionDetailScreen extends StatefulWidget {
 
 class _ParkingSessionDetailScreenState
     extends State<ParkingSessionDetailScreen> {
+  late ParkingSession _session;
   Timer? _timer;
   bool _isEnding = false;
+  bool _isExtending = false;
 
   bool get _isActive =>
-      widget.session.status.toLowerCase() == 'active' &&
-      widget.session.plannedEndTime.isAfter(DateTime.now());
+      _session.status.toLowerCase() == 'active' &&
+      _session.plannedEndTime.isAfter(DateTime.now());
+
+  int get _maxExtensionMinutes {
+    final plannedMinutes = _session.plannedEndTime
+        .difference(_session.startTime)
+        .inMinutes;
+    return (_session.maxDurationHours * 60 - plannedMinutes)
+        .clamp(0, 1440)
+        .toInt();
+  }
 
   @override
   void initState() {
     super.initState();
-    if (widget.session.status.toLowerCase() == 'active') {
+    _session = widget.session;
+    if (_session.status.toLowerCase() == 'active') {
       _timer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() {});
       });
@@ -48,7 +61,7 @@ class _ParkingSessionDetailScreenState
 
   @override
   Widget build(BuildContext context) {
-    final session = widget.session;
+    final session = _session;
     final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final statusColor = _isActive
@@ -262,6 +275,46 @@ class _ParkingSessionDetailScreenState
             ),
             if (_isActive) ...[
               const SizedBox(height: 10),
+              if (_session.canExtend && _maxExtensionMinutes >= 15)
+                OutlinedButton.icon(
+                  onPressed: _isExtending ? null : _extendSession,
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white70),
+                  ),
+                  icon: _isExtending
+                      ? const SizedBox(
+                          width: 18,
+                          height: 18,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Colors.white,
+                          ),
+                        )
+                      : const Icon(Icons.more_time_rounded),
+                  label: Text(
+                    _isExtending ? 'Extending parking...' : 'Extend parking',
+                  ),
+                ),
+              if (!_session.canExtend)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'This space is reserved next, so the session cannot be extended.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                ),
+              if (_session.canExtend && _maxExtensionMinutes < 15)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 8),
+                  child: Text(
+                    'The maximum parking duration for this zone has been reached.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(color: Colors.white70),
+                  ),
+                ),
+              const SizedBox(height: 10),
               FilledButton.icon(
                 onPressed: _isEnding ? null : _endSession,
                 icon: _isEnding
@@ -307,7 +360,7 @@ class _ParkingSessionDetailScreenState
 
     setState(() => _isEnding = true);
     final provider = context.read<ParkingSessionProvider>();
-    final ended = await provider.endSession(widget.session.id);
+    final ended = await provider.endSession(_session.id);
     if (!mounted) return;
     setState(() => _isEnding = false);
     if (!ended) {
@@ -319,6 +372,38 @@ class _ParkingSessionDetailScreenState
       return;
     }
     Navigator.of(context).pop();
+  }
+
+  Future<void> _extendSession() async {
+    final durationMinutes = await showDialog<int>(
+      context: context,
+      builder: (_) => _ExtensionDurationDialog(
+        session: _session,
+        maxMinutes: _maxExtensionMinutes,
+      ),
+    );
+    if (durationMinutes == null || !mounted) return;
+
+    setState(() => _isExtending = true);
+    final provider = context.read<ParkingSessionProvider>();
+    final extended = await provider.extendSession(
+      sessionId: _session.id,
+      durationMinutes: durationMinutes,
+    );
+    if (!mounted) return;
+    setState(() {
+      _isExtending = false;
+      if (extended != null) _session = extended;
+    });
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          extended == null
+              ? provider.errorMessage ?? 'Could not extend parking.'
+              : 'Parking extended successfully.',
+        ),
+      ),
+    );
   }
 
   String _formatRemaining(Duration remaining) {
@@ -443,4 +528,70 @@ class _DashedLinePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+class _ExtensionDurationDialog extends StatefulWidget {
+  const _ExtensionDurationDialog({
+    required this.session,
+    required this.maxMinutes,
+  });
+
+  final ParkingSession session;
+  final int maxMinutes;
+
+  @override
+  State<_ExtensionDurationDialog> createState() =>
+      _ExtensionDurationDialogState();
+}
+
+class _ExtensionDurationDialogState extends State<_ExtensionDurationDialog> {
+  late int _minutes = 60.clamp(15, widget.maxMinutes).toInt();
+
+  @override
+  Widget build(BuildContext context) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final extensionCost = widget.session.hourlyRate * _minutes / 60;
+    return AlertDialog(
+      scrollable: true,
+      title: const Text('Extend parking'),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'Your current session ends ${DateFormat('EEE, d MMM · h:mm a', locale).format(widget.session.plannedEndTime.toLocal())}.',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 10),
+          DurationKnob(
+            minutes: _minutes,
+            minMinutes: 15,
+            maxMinutes: widget.maxMinutes,
+            onChanged: (minutes) => setState(() => _minutes = minutes),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            widget.session.hourlyRate > 0
+                ? 'Estimated additional cost: ${formatZoneCurrency(context, amount: extensionCost, currencyCode: widget.session.currencyCode, currencySymbol: widget.session.currencySymbol)}'
+                : 'Current rate is unavailable. Refresh the session before extending.',
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ],
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Not now'),
+        ),
+        FilledButton(
+          onPressed: widget.session.hourlyRate > 0
+              ? () => Navigator.of(context).pop(_minutes)
+              : null,
+          child: Text('Extend by ${_minutes}m'),
+        ),
+      ],
+    );
+  }
 }

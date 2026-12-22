@@ -1,6 +1,14 @@
+from datetime import timedelta
+from uuid import uuid4
+
 from django.test import SimpleTestCase
+from django.utils import timezone
 
 from apps.parking.models import Zone, ZoneType
+from apps.parking.serializers_v2 import (
+    CreateReservationSerializer,
+    ExtendParkingSerializer,
+)
 
 
 class ZoneReservationPolicyTests(SimpleTestCase):
@@ -25,3 +33,50 @@ class ZoneReservationPolicyTests(SimpleTestCase):
         self.assertFalse(
             self.make_zone(ZoneType.EVENT, supports_reservations=False).is_reservable
         )
+
+
+class ParkingDurationValidationTests(SimpleTestCase):
+    def reservation_payload(self, duration):
+        starts_at = timezone.now() + timedelta(hours=1)
+        return {
+            'vehicle_id': str(uuid4()),
+            'zone_id': str(uuid4()),
+            'reserved_from': starts_at.isoformat(),
+            'reserved_until': (starts_at + duration).isoformat(),
+        }
+
+    def test_reservation_requires_a_positive_fifteen_minute_window(self):
+        short = CreateReservationSerializer(
+            data=self.reservation_payload(timedelta(minutes=14))
+        )
+        reversed_window = CreateReservationSerializer(
+            data=self.reservation_payload(timedelta(minutes=-1))
+        )
+        valid = CreateReservationSerializer(
+            data=self.reservation_payload(timedelta(minutes=15))
+        )
+
+        self.assertFalse(short.is_valid())
+        self.assertFalse(reversed_window.is_valid())
+        self.assertTrue(valid.is_valid(), valid.errors)
+
+    def test_session_extension_rejects_zero_or_negative_duration(self):
+        for duration in ('0', '-0.25'):
+            with self.subTest(duration=duration):
+                serializer = ExtendParkingSerializer(
+                    data={
+                        'session_id': str(uuid4()),
+                        'additional_hours': duration,
+                    }
+                )
+                self.assertFalse(serializer.is_valid())
+
+    def test_session_extension_accepts_a_fifteen_minute_increment(self):
+        serializer = ExtendParkingSerializer(
+            data={
+                'session_id': str(uuid4()),
+                'additional_hours': '0.25',
+            }
+        )
+
+        self.assertTrue(serializer.is_valid(), serializer.errors)

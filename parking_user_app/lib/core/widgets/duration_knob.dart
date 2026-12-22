@@ -10,35 +10,37 @@ class DurationKnob extends StatelessWidget {
     required this.minutes,
     required this.maxMinutes,
     required this.onChanged,
+    this.minMinutes = 1,
   });
 
   final int minutes;
   final int maxMinutes;
   final ValueChanged<int> onChanged;
+  final int minMinutes;
 
   static const double _startAngle = math.pi * 0.75;
   static const double _sweepAngle = math.pi * 1.5;
 
   @override
   Widget build(BuildContext context) {
-    final boundedMinutes = minutes.clamp(1, maxMinutes).toInt();
-    final progress = maxMinutes <= 1
+    final boundedMinutes = minutes.clamp(minMinutes, maxMinutes).toInt();
+    final progress = maxMinutes <= minMinutes
         ? 0.0
-        : (boundedMinutes - 1) / (maxMinutes - 1);
+        : (boundedMinutes - minMinutes) / (maxMinutes - minMinutes);
     return Semantics(
       label: 'Parking duration',
       value: _formatDuration(boundedMinutes),
       increasedValue: _formatDuration(
-        (boundedMinutes + 5).clamp(1, maxMinutes).toInt(),
+        (boundedMinutes + 5).clamp(minMinutes, maxMinutes).toInt(),
       ),
       decreasedValue: _formatDuration(
-        (boundedMinutes - 5).clamp(1, maxMinutes).toInt(),
+        (boundedMinutes - 5).clamp(minMinutes, maxMinutes).toInt(),
       ),
       slider: true,
       onIncrease: () =>
-          onChanged((boundedMinutes + 5).clamp(1, maxMinutes).toInt()),
+          onChanged((boundedMinutes + 5).clamp(minMinutes, maxMinutes).toInt()),
       onDecrease: () =>
-          onChanged((boundedMinutes - 5).clamp(1, maxMinutes).toInt()),
+          onChanged((boundedMinutes - 5).clamp(minMinutes, maxMinutes).toInt()),
       child: Center(
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
@@ -144,9 +146,9 @@ class DurationKnob extends StatelessWidget {
         : angleFromStart - _sweepAngle <= math.pi * 2 - angleFromStart
         ? 1.0
         : 0.0;
-    final nextMinutes = maxMinutes <= 1
-        ? 1
-        : 1 + (progress * (maxMinutes - 1)).round();
+    final nextMinutes = maxMinutes <= minMinutes
+        ? minMinutes
+        : minMinutes + (progress * (maxMinutes - minMinutes)).round();
     if (nextMinutes != currentMinutes) onChanged(nextMinutes);
   }
 
@@ -155,6 +157,7 @@ class DurationKnob extends StatelessWidget {
       context: context,
       builder: (_) => _DurationInputDialog(
         initialMinutes: currentMinutes,
+        minMinutes: minMinutes,
         maxMinutes: maxMinutes,
       ),
     );
@@ -175,10 +178,12 @@ class DurationKnob extends StatelessWidget {
 class _DurationInputDialog extends StatefulWidget {
   const _DurationInputDialog({
     required this.initialMinutes,
+    required this.minMinutes,
     required this.maxMinutes,
   });
 
   final int initialMinutes;
+  final int minMinutes;
   final int maxMinutes;
 
   @override
@@ -211,7 +216,8 @@ class _DurationInputDialogState extends State<_DurationInputDialog> {
       inputFormatters: [FilteringTextInputFormatter.digitsOnly],
       decoration: InputDecoration(
         labelText: 'Minutes',
-        helperText: 'Choose between 1 and ${widget.maxMinutes} minutes',
+        helperText:
+            'Choose between ${widget.minMinutes} and ${widget.maxMinutes} minutes',
         errorText: _errorText,
       ),
     ),
@@ -223,10 +229,12 @@ class _DurationInputDialogState extends State<_DurationInputDialog> {
       FilledButton(
         onPressed: () {
           final value = int.tryParse(_controller.text);
-          if (value == null || value < 1 || value > widget.maxMinutes) {
+          if (value == null ||
+              value < widget.minMinutes ||
+              value > widget.maxMinutes) {
             setState(
-              () =>
-                  _errorText = 'Enter a value from 1 to ${widget.maxMinutes}.',
+              () => _errorText =
+                  'Enter a value from ${widget.minMinutes} to ${widget.maxMinutes}.',
             );
             return;
           }

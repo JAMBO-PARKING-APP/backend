@@ -52,19 +52,19 @@ class ParkingSessionProvider extends ChangeNotifier {
     required int durationMinutes,
     required double latitude,
     required double longitude,
+    String? slotId,
   }) async {
     try {
-      await _api.post(
-        'user/parking/start/',
-        data: {
-          'vehicle_id': vehicleId,
-          'zone_id': zoneId,
-          'duration_hours': durationMinutes / 60,
-          'payment_method': 'wallet',
-          'latitude': latitude,
-          'longitude': longitude,
-        },
-      );
+      final data = <String, dynamic>{
+        'vehicle_id': vehicleId,
+        'zone_id': zoneId,
+        'duration_hours': durationMinutes / 60,
+        'payment_method': 'wallet',
+        'latitude': latitude,
+        'longitude': longitude,
+      };
+      if (slotId != null) data['slot_id'] = slotId;
+      await _api.post('user/parking/start/', data: data);
       await fetchSessions();
       AnalyticsService.logEvent(
         name: 'parking_started',
@@ -107,6 +107,55 @@ class ParkingSessionProvider extends ChangeNotifier {
       _errorMessage = 'Unable to end parking: $error';
       notifyListeners();
       return false;
+    }
+  }
+
+  Future<ParkingSession?> extendSession({
+    required String sessionId,
+    required int durationMinutes,
+  }) async {
+    try {
+      final response = await _api.post(
+        'user/parking/extend/',
+        data: {
+          'session_id': sessionId,
+          'additional_hours': durationMinutes / 60,
+        },
+      );
+      final payload = response.data;
+      if (payload is! Map || payload['session'] is! Map) {
+        throw const FormatException(
+          'The parking extension response was invalid.',
+        );
+      }
+
+      final extendedSession = ParkingSession.fromJson(
+        (payload['session'] as Map).cast<String, dynamic>(),
+      );
+      var wasPresent = false;
+      _sessions = _sessions
+          .map((session) {
+            if (session.id != extendedSession.id) return session;
+            wasPresent = true;
+            return extendedSession;
+          })
+          .toList(growable: true);
+      if (!wasPresent) _sessions = [..._sessions, extendedSession];
+
+      AnalyticsService.logEvent(
+        name: 'parking_extended',
+        parameters: {'duration_minutes': durationMinutes, 'success': true},
+      );
+      notifyListeners();
+      return extendedSession;
+    } catch (error) {
+      AnalyticsService.logEvent(
+        name: 'parking_extended',
+        parameters: {'duration_minutes': durationMinutes, 'success': false},
+      );
+      _errorMessage = 'Unable to extend parking: $error';
+      notifyListeners();
+      return null;
     }
   }
 }

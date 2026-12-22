@@ -91,6 +91,18 @@ class ReservationService:
                 "Reservations are only available at participating private and event zones."
             )
 
+        if end_time <= start_time:
+            raise ValueError("Reservation end time must be after its start time.")
+
+        duration_seconds = (end_time - start_time).total_seconds()
+        duration_hours = Decimal(str(duration_seconds / 3600))
+        if duration_hours < Decimal('0.25'):
+            raise ValueError("Reservations must be at least 15 minutes long.")
+        if duration_hours > zone.max_duration_hours:
+            raise ValueError(
+                f"Reservation duration cannot exceed {zone.max_duration_hours} hours."
+            )
+
         parking_slot = ParkingSlot.objects.filter(
             zone=zone,
             status=SlotStatus.AVAILABLE
@@ -102,11 +114,6 @@ class ReservationService:
             
             _ = Zone.objects.select_for_update().get(id=zone.id)
             
-        duration_seconds = (end_time - start_time).total_seconds()
-        duration_hours = Decimal(str(duration_seconds / 3600))
-        if duration_hours < Decimal('0.25'):
-            duration_hours = Decimal('0.25')
-        
         base_cost = (duration_hours * zone.hourly_rate).quantize(Decimal('0.01'))
         service_fee = (base_cost * Decimal('0.05')).quantize(Decimal('0.01'))
         total_cost = base_cost + service_fee

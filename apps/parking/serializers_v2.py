@@ -1,3 +1,6 @@
+from datetime import timedelta
+from decimal import Decimal
+
 from rest_framework import serializers
 from .models import Zone, ParkingSlot, ParkingSession, Reservation, ZoneApplication, PricingRule, TimeBasedPricingRule, DemandBasedPricingRule, SpecialEventPricingRule
 
@@ -89,7 +92,8 @@ class ZoneListSerializer(serializers.ModelSerializer):
 
 class ParkingSessionSerializer(serializers.ModelSerializer):
     zone_name = serializers.CharField(source='zone.name', read_only=True)
-    hourly_rate = serializers.DecimalField(source='zone.hourly_rate', max_digits=12, decimal_places=2, read_only=True)
+    hourly_rate = serializers.SerializerMethodField()
+    max_duration_hours = serializers.IntegerField(source='zone.max_duration_hours', read_only=True)
     currency = serializers.SerializerMethodField()
     currency_symbol = serializers.SerializerMethodField()
     vehicle_plate = serializers.CharField(source='vehicle.license_plate', read_only=True)
@@ -102,8 +106,12 @@ class ParkingSessionSerializer(serializers.ModelSerializer):
         fields = ['id', 'vehicle_plate', 'zone_name', 'hourly_rate', 'slot_code', 'slot_type', 
                   'start_time', 'planned_end_time', 'actual_end_time', 'duration_minutes',
                   'status', 'is_overdue', 'estimated_cost', 'final_cost', 'qr_code_data',
-                  'can_extend', 'auto_extend_enabled', 'created_at', 'currency', 'currency_symbol']
+                  'can_extend', 'auto_extend_enabled', 'created_at', 'currency', 'currency_symbol',
+                  'max_duration_hours']
         read_only_fields = ['id', 'start_time', 'created_at', 'can_extend']
+
+    def get_hourly_rate(self, obj):
+        return obj.zone.get_current_hourly_rate(obj.start_time)
 
     def get_currency(self, obj):
         return obj.zone.country.currency if obj.zone.country_id and obj.zone.country else 'UGX'
@@ -120,6 +128,16 @@ class StartParkingSerializer(serializers.Serializer):
 
 class EndParkingSerializer(serializers.Serializer):
     session_id = serializers.UUIDField()
+
+class ExtendParkingSerializer(serializers.Serializer):
+    session_id = serializers.UUIDField()
+    additional_hours = serializers.DecimalField(
+        max_digits=5,
+        decimal_places=2,
+        min_value=Decimal('0.25'),
+        max_value=Decimal('24'),
+        default=Decimal('1'),
+    )
 
 class ReservationSerializer(serializers.ModelSerializer):
     zone_name = serializers.CharField(source='zone.name', read_only=True)
@@ -162,6 +180,14 @@ class CreateReservationSerializer(serializers.Serializer):
         if not end:
              raise serializers.ValidationError("End time (reserved_until) is required")
              
+        if end <= start:
+            raise serializers.ValidationError(
+                {'reserved_until': "Reservation end time must be after its start time."}
+            )
+        if end - start < timedelta(minutes=15):
+            raise serializers.ValidationError(
+                {'reserved_until': "Reservations must be at least 15 minutes long."}
+            )
         return data
 
 

@@ -18,6 +18,8 @@ class ParkingSession {
   final bool canExtend;
   final String currencyCode;
   final String currencySymbol;
+  final double hourlyRate;
+  final int maxDurationHours;
 
   ParkingSession({
     required this.id,
@@ -37,9 +39,12 @@ class ParkingSession {
     this.canExtend = true,
     this.currencyCode = 'UGX',
     this.currencySymbol = 'UGX',
+    this.hourlyRate = 0,
+    this.maxDurationHours = 24,
   });
 
   factory ParkingSession.fromJson(Map<String, dynamic> json) {
+    final maxDuration = json['max_duration_hours'];
     return ParkingSession(
       id: json['id'] ?? '',
       vehiclePlate:
@@ -72,6 +77,10 @@ class ParkingSession {
           json['currency_symbol']?.toString() ??
           json['currency']?.toString() ??
           'UGX',
+      hourlyRate: double.tryParse(json['hourly_rate']?.toString() ?? '') ?? 0,
+      maxDurationHours: maxDuration is num
+          ? maxDuration.toInt()
+          : int.tryParse(maxDuration?.toString() ?? '') ?? 24,
     );
   }
 }
