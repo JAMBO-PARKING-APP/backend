@@ -4,6 +4,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/localizations.dart';
 import 'package:parking_user_app/features/auth/providers/auth_provider.dart';
 import 'package:parking_user_app/features/auth/providers/vehicle_provider.dart';
 import 'package:parking_user_app/features/settings/screens/language_selection_screen.dart';
@@ -51,26 +52,24 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final vehicleProvider = context.watch<VehicleProvider>();
     final vehicles = vehicleProvider.vehicles;
     final user = auth.user;
+    final l10n = AppLocalizations.of(context);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Profile')),
+      appBar: AppBar(title: Text(l10n.profile)),
       body: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Container(
             padding: const EdgeInsets.all(22),
             decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [AppTheme.primaryDark, AppTheme.primaryColor],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(28),
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: AppTheme.borderColor),
               boxShadow: [
                 BoxShadow(
-                  color: AppTheme.primaryDark.withValues(alpha: 0.12),
-                  blurRadius: 22,
-                  offset: const Offset(0, 10),
+                  color: AppTheme.primaryDark.withValues(alpha: 0.05),
+                  blurRadius: 16,
+                  offset: const Offset(0, 5),
                 ),
               ],
             ),
@@ -82,7 +81,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     children: [
                       CircleAvatar(
                         radius: 36,
-                        backgroundColor: Colors.white,
+                        backgroundColor: AppTheme.primaryColor.withValues(
+                          alpha: 0.09,
+                        ),
                         backgroundImage:
                             (user?.profilePhoto != null &&
                                 user!.profilePhoto!.isNotEmpty)
@@ -94,10 +95,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                             ? Text(
                                 (user?.firstName.isNotEmpty == true
                                         ? user!.firstName[0]
-                                        : 'U')
+                                        : l10n.userFallback[0])
                                     .toUpperCase(),
                                 style: const TextStyle(
-                                  color: AppTheme.primaryColor,
+                                  color: AppTheme.primaryDark,
                                   fontWeight: FontWeight.w800,
                                   fontSize: 24,
                                 ),
@@ -110,7 +111,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(4),
                           decoration: const BoxDecoration(
-                            color: AppTheme.accentColor,
+                            color: AppTheme.primaryColor,
                             shape: BoxShape.circle,
                           ),
                           child: _isUploadingProfilePic
@@ -138,21 +139,21 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        user?.fullName ?? 'User',
+                        user?.fullName ?? l10n.userFallback,
                         style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          color: Colors.white,
+                          color: AppTheme.textPrimary,
                           fontWeight: FontWeight.w800,
                         ),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         user?.phone ?? '',
-                        style: const TextStyle(color: Colors.white70),
+                        style: const TextStyle(color: AppTheme.textSecondary),
                       ),
                       if ((user?.email ?? '').isNotEmpty)
                         Text(
                           user!.email!,
-                          style: const TextStyle(color: Colors.white70),
+                          style: const TextStyle(color: AppTheme.textSecondary),
                         ),
                     ],
                   ),
@@ -166,7 +167,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
               Expanded(
                 child: _ProfileSummaryTile(
                   icon: Icons.directions_car_rounded,
-                  label: 'Saved vehicles',
+                  label: l10n.savedVehicles,
                   value: '${vehicles.length}',
                   tint: const Color(0xFFE8F1F7),
                 ),
@@ -177,10 +178,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   icon: user?.isPhoneVerified == true
                       ? Icons.verified_user_rounded
                       : Icons.phone_android_rounded,
-                  label: 'Phone status',
+                  label: l10n.phoneStatus,
                   value: user?.isPhoneVerified == true
-                      ? 'Verified'
-                      : 'Not verified',
+                      ? l10n.verified
+                      : l10n.notVerified,
                   tint: user?.isPhoneVerified == true
                       ? const Color(0xFFE8F5EF)
                       : AppTheme.accentSoft,
@@ -190,10 +191,13 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 18),
           _ProfileCard(
-            title: 'Account details',
+            title: l10n.accountDetails,
             child: Column(
               children: [
-                _ProfileRow(label: 'Role', value: user?.role ?? 'driver'),
+                _ProfileRow(
+                  label: l10n.role,
+                  value: user?.role ?? l10n.driverRole,
+                ),
                 const SizedBox(height: 12),
                 Consumer<CountryProvider>(
                   builder: (context, prov, _) {
@@ -213,8 +217,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     final messenger = ScaffoldMessenger.of(context);
 
                     return DropdownButtonFormField<String>(
-                      decoration: const InputDecoration(
-                        labelText: 'Active Country/Region',
+                      decoration: InputDecoration(
+                        labelText: l10n.activeCountryRegion,
                       ),
                       initialValue: _selectedCountryCode,
                       items: sortedCountries
@@ -240,9 +244,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           notificationProvider.fetchAll();
 
                           messenger.showSnackBar(
-                            const SnackBar(
-                              content: Text('App region updated securely.'),
-                            ),
+                            SnackBar(content: Text(l10n.appRegionUpdated)),
                           );
                         }
                       },
@@ -251,8 +253,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 12),
                 _ProfileRow(
-                  label: 'Phone verified',
-                  value: user?.isPhoneVerified == true ? 'Yes' : 'No',
+                  label: l10n.phoneVerified,
+                  value: user?.isPhoneVerified == true ? l10n.yes : l10n.no,
                 ),
                 Align(
                   alignment: Alignment.centerLeft,
@@ -266,7 +268,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       );
                     },
                     icon: const Icon(Icons.translate_rounded),
-                    label: const Text('Choose app language'),
+                    label: Text(l10n.appLanguage),
                   ),
                 ),
               ],
@@ -274,11 +276,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 18),
           _ProfileCard(
-            title: 'My vehicles',
+            title: l10n.myVehicles,
             action: FilledButton.tonalIcon(
               onPressed: _openAddVehicleSheet,
               icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('Add'),
+              label: Text(l10n.addShort),
             ),
             child: vehicleProvider.isLoading && vehicles.isEmpty
                 ? const Padding(
@@ -295,8 +297,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        vehicleProvider.errorMessage ??
-                            'Add a vehicle to start a parking session.',
+                        vehicleProvider.errorMessage == null
+                            ? l10n.noVehicles
+                            : l10n.vehicleLoadFailed,
                         textAlign: TextAlign.center,
                         style: Theme.of(context).textTheme.bodyMedium,
                       ),
@@ -337,7 +340,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                                 '${vehicle.make} ${vehicle.model} · ${vehicle.color}',
                               ),
                               trailing: IconButton(
-                                tooltip: 'Remove vehicle',
+                                tooltip: l10n.removeVehicle,
                                 icon: const Icon(
                                   Icons.delete_outline_rounded,
                                   color: AppTheme.errorColor,
@@ -353,7 +356,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
           ),
           const SizedBox(height: 18),
           _ProfileCard(
-            title: 'Account & Support',
+            title: l10n.helpAndSupport,
             child: Column(
               children: [
                 FilledButton.tonalIcon(
@@ -363,33 +366,58 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     );
                   },
                   icon: const Icon(Icons.support_agent_rounded),
-                  label: const Text('Help & support'),
-                ),
-                const SizedBox(height: 12),
-                FilledButton.tonalIcon(
-                  onPressed: () => context.read<AuthProvider>().logout(),
-                  icon: const Icon(Icons.logout_rounded),
-                  label: const Text('Sign out'),
+                  label: Text(l10n.helpAndSupport),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton.icon(
-                  onPressed: _confirmDeleteAccount,
-                  icon: const Icon(
-                    Icons.delete_forever_rounded,
-                    color: AppTheme.errorColor,
-                  ),
-                  label: const Text(
-                    'Delete Account',
-                    style: TextStyle(color: AppTheme.errorColor),
-                  ),
+                  onPressed: () => context.read<AuthProvider>().logout(),
+                  icon: const Icon(Icons.logout_rounded),
+                  label: Text(l10n.logout),
                   style: OutlinedButton.styleFrom(
-                    side: const BorderSide(color: AppTheme.errorColor),
+                    minimumSize: const Size.fromHeight(50),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                Container(
+                  width: double.infinity,
+                  padding: const EdgeInsets.all(14),
+                  decoration: BoxDecoration(
+                    color: AppTheme.errorColor.withValues(alpha: 0.055),
+                    borderRadius: BorderRadius.circular(16),
+                    border: Border.all(
+                      color: AppTheme.errorColor.withValues(alpha: 0.18),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Text(
+                        l10n.deleteAccount,
+                        style: const TextStyle(
+                          color: AppTheme.errorColor,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      OutlinedButton.icon(
+                        onPressed: _confirmDeleteAccount,
+                        icon: const Icon(Icons.delete_outline_rounded),
+                        label: Text(l10n.deleteAccount),
+                        style: OutlinedButton.styleFrom(
+                          foregroundColor: AppTheme.errorColor,
+                          minimumSize: const Size.fromHeight(48),
+                          side: const BorderSide(color: AppTheme.errorColor),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 const SizedBox(height: 24),
                 Text(
-                  'App Version: ${AppConstants.appVersion}',
-                  style: const TextStyle(color: Colors.grey),
+                  '${l10n.appVersion}: ${AppConstants.appVersion}',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppTheme.textSecondary,
+                  ),
                 ),
               ],
             ),
@@ -400,6 +428,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Future<void> _openAddVehicleSheet() async {
+    final l10n = AppLocalizations.of(context);
     final plate = TextEditingController();
     final make = TextEditingController();
     final model = TextEditingController();
@@ -427,65 +456,65 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Add a vehicle',
+                      l10n.addVehicle,
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(fontWeight: FontWeight.w800),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Save your vehicle details for faster parking.',
+                      l10n.addVehicleDescription,
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                     const SizedBox(height: 20),
                     TextFormField(
                       controller: plate,
                       textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'License plate',
-                        prefixIcon: Icon(Icons.pin_outlined),
+                      decoration: InputDecoration(
+                        labelText: l10n.licensePlate,
+                        prefixIcon: const Icon(Icons.pin_outlined),
                       ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                          ? 'Enter a license plate'
+                          ? l10n.enterLicensePlate
                           : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: make,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Make',
-                        prefixIcon: Icon(Icons.factory_outlined),
+                      decoration: InputDecoration(
+                        labelText: l10n.make,
+                        prefixIcon: const Icon(Icons.factory_outlined),
                       ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                          ? 'Enter the vehicle make'
+                          ? l10n.enterVehicleMake
                           : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: model,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Model',
-                        prefixIcon: Icon(Icons.directions_car_outlined),
+                      decoration: InputDecoration(
+                        labelText: l10n.model,
+                        prefixIcon: const Icon(Icons.directions_car_outlined),
                       ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                          ? 'Enter the vehicle model'
+                          ? l10n.enterVehicleModel
                           : null,
                     ),
                     const SizedBox(height: 12),
                     TextFormField(
                       controller: color,
                       textCapitalization: TextCapitalization.words,
-                      decoration: const InputDecoration(
-                        labelText: 'Color',
-                        prefixIcon: Icon(Icons.palette_outlined),
+                      decoration: InputDecoration(
+                        labelText: l10n.color,
+                        prefixIcon: const Icon(Icons.palette_outlined),
                       ),
                       validator: (value) =>
                           value == null || value.trim().isEmpty
-                          ? 'Enter the vehicle color'
+                          ? l10n.enterVehicleColor
                           : null,
                     ),
                     const SizedBox(height: 20),
@@ -516,7 +545,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                               ),
                             )
                           : const Icon(Icons.add_rounded),
-                      label: Text(isSubmitting ? 'Saving...' : 'Save vehicle'),
+                      label: Text(
+                        isSubmitting ? l10n.saving : l10n.saveVehicle,
+                      ),
                     ),
                   ],
                 ),
@@ -532,34 +563,32 @@ class _ProfileScreenState extends State<ProfileScreen> {
     color.dispose();
     if (!mounted || added == null) return;
     if (added) {
-      DialogHelper.showSuccess(context, 'Vehicle added', 'Vehicle saved.');
+      DialogHelper.showSuccess(context, l10n.vehicleAdded, l10n.vehicleSaved);
     } else {
       DialogHelper.showError(
         context,
-        'Could not add vehicle',
-        context.read<VehicleProvider>().errorMessage ??
-            'Please review the details and try again.',
+        l10n.couldNotAddVehicle,
+        l10n.reviewDetailsAndRetry,
       );
     }
   }
 
   Future<void> _confirmDeleteVehicle(String vehicleId) async {
+    final l10n = AppLocalizations.of(context);
     final shouldDelete = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Remove vehicle?'),
-        content: const Text(
-          'This vehicle will be removed from your saved vehicles.',
-        ),
+        title: Text(l10n.removeVehicleTitle),
+        content: Text(l10n.vehicleWillBeRemoved),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep vehicle'),
+            child: Text(l10n.keepVehicle),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.errorColor),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Remove'),
+            child: Text(l10n.removeVehicle),
           ),
         ],
       ),
@@ -570,54 +599,73 @@ class _ProfileScreenState extends State<ProfileScreen> {
     final error = context.read<VehicleProvider>().errorMessage;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
-        content: Text(error == null ? 'Vehicle removed.' : 'Error: $error'),
+        content: Text(
+          error == null ? l10n.vehicleRemoved : l10n.vehicleRemoveFailed,
+        ),
       ),
     );
   }
 
   Future<void> _confirmDeleteAccount() async {
-    final confirmed = await showDialog<bool>(
+    final l10n = AppLocalizations.of(context);
+    final firstConfirmation = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('Delete Account'),
-        content: const Text(
-          'Are you sure you want to permanently delete your account? This action cannot be undone.',
-        ),
+        title: Text(l10n.deleteAccountTitle),
+        content: Text(l10n.deleteAccountWarning),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppTheme.errorColor),
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete permanently'),
+            child: Text(l10n.continueLabel),
+          ),
+        ],
+      ),
+    );
+    if (firstConfirmation != true || !mounted) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(l10n.deleteAccount),
+        content: Text(l10n.deleteAccountSecondConfirm),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: Text(l10n.cancel),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: AppTheme.errorColor),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: Text(l10n.deletePermanently),
           ),
         ],
       ),
     );
 
-    if (confirmed == true) {
-      if (!mounted) return;
-      final result = await AuthService().deleteAccount();
-      if (!mounted) return;
-      if (result['success'] == true) {
-        DialogHelper.showSuccess(
-          context,
-          'Account Deleted',
-          'Your account has been deleted.',
-        );
-      } else {
-        DialogHelper.showError(
-          context,
-          'Delete Failed',
-          result['message'] ?? 'Failed to delete account.',
-        );
-      }
+    if (confirmed != true || !mounted) return;
+    final result = await AuthService().deleteAccount();
+    if (!mounted) return;
+    if (result['success'] == true) {
+      DialogHelper.showSuccess(
+        context,
+        l10n.accountDeleted,
+        l10n.accountDeletedMessage,
+      );
+    } else {
+      DialogHelper.showError(
+        context,
+        l10n.deleteFailed,
+        l10n.deleteAccountFailure,
+      );
     }
   }
 
   Future<void> _pickAndUploadProfilePic() async {
+    final l10n = AppLocalizations.of(context);
     final source = await showModalBottomSheet<ImageSource>(
       context: context,
       builder: (context) => SafeArea(
@@ -625,12 +673,12 @@ class _ProfileScreenState extends State<ProfileScreen> {
           children: [
             ListTile(
               leading: const Icon(Icons.camera_alt_outlined),
-              title: const Text('Take a photo'),
+              title: Text(l10n.takePhoto),
               onTap: () => Navigator.pop(context, ImageSource.camera),
             ),
             ListTile(
               leading: const Icon(Icons.photo_library_outlined),
-              title: const Text('Choose from library'),
+              title: Text(l10n.chooseFromLibrary),
               onTap: () => Navigator.pop(context, ImageSource.gallery),
             ),
           ],
@@ -649,14 +697,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
       }
       if (!mounted) return;
       if (!status.isGranted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Camera access is unavailable. Choose a photo from your '
-              'library or enable camera access in Settings.',
-            ),
-          ),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text(l10n.cameraAccessUnavailable)));
         return;
       }
     }
@@ -674,9 +717,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
       if (mounted) {
         DialogHelper.showError(
           context,
-          'Photo unavailable',
-          'Unable to access the selected photo source. You can choose '
-              'another option or review permissions in Settings.',
+          l10n.photoUnavailable,
+          l10n.photoSourceUnavailable,
         );
       }
       return;
@@ -697,22 +739,19 @@ class _ProfileScreenState extends State<ProfileScreen> {
             if (!mounted) return;
             DialogHelper.showSuccess(
               context,
-              'Success',
-              'Profile picture updated.',
+              l10n.success,
+              l10n.profilePictureUpdated,
             );
           }
         } else {
           if (mounted) {
-            DialogHelper.showError(
-              context,
-              'Failed',
-              result['message'] ?? 'Upload failed.',
-            );
+            DialogHelper.showError(context, l10n.failed, l10n.uploadFailed);
           }
         }
       } catch (e) {
+        debugPrint('Failed to upload profile image: $e');
         if (mounted) {
-          DialogHelper.showError(context, 'Error', 'Error uploading image.');
+          DialogHelper.showError(context, l10n.error, l10n.errorUploadingImage);
         }
       } finally {
         if (mounted) setState(() => _isUploadingProfilePic = false);

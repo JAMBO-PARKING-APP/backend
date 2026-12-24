@@ -8,6 +8,9 @@ Parking App API Endpoints for User App
 
 from datetime import timedelta
 import logging
+from django.contrib.auth import get_user_model
+from django.core.mail import send_mail
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from django.db import transaction
 from decimal import Decimal
@@ -27,6 +30,11 @@ from .serializers_v2 import (
     CreateReservationSerializer, ZoneApplicationSerializer, OwnerZoneSerializer,
     PricingRuleSerializer, TimeBasedPricingRuleSerializer, DemandBasedPricingRuleSerializer,
     SpecialEventPricingRuleSerializer, ZoneEditSerializer
+)
+from apps.parking.services.idempotency import (
+    command_request,
+    record_command,
+    replay_command,
 )
 
 class ZoneApplicationCreateAPIView(generics.CreateAPIView):
@@ -219,6 +227,13 @@ class StartParkingAPIView(APIView):
             logger = logging.getLogger(__name__)
             logger.error(f"StartParkingAPIView: Serializer validation failed: {serializer.errors}. Data: {request.data}")
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        command_request_data = command_request(request, 'start')
+        if command_request_data is not None:
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            replay = replay_command(request.user, command_request_data)
+            if replay is not None:
+                return replay
         
         try:
             vehicle = request.user.vehicles.get(id=serializer.validated_data['vehicle_id'], is_active=True)
@@ -376,17 +391,26 @@ class StartParkingAPIView(APIView):
                         planned_end_time=planned_end,
                         estimated_cost=estimated_cost,
                         status=ParkingStatus.ACTIVE,
-                        can_extend=can_extend
+                        can_extend=can_extend,
+                        profile_type=serializer.validated_data['profile_type'],
                     )
                     
                     from apps.notifications.notification_triggers import notify_payment_success, notify_parking_started
                     notify_payment_success(wallet_tx)
                     notify_parking_started(session)
                 
-                return Response({
+                response_data = {
                     'message': 'Parking session started successfully',
                     'session': ParkingSessionSerializer(session).data
-                }, status=status.HTTP_201_CREATED)
+                }
+                record_command(
+                    request.user,
+                    command_request_data,
+                    response_data,
+                    status.HTTP_201_CREATED,
+                    parking_session=session,
+                )
+                return Response(response_data, status=status.HTTP_201_CREATED)
 
             elif payment_method == 'pesapal':
                 from apps.payments.pesapal_service import PesapalService
@@ -402,7 +426,13 @@ class StartParkingAPIView(APIView):
                         'zone_id': str(zone.id),
                         'slot_id': str(parking_slot.id) if parking_slot else None,
                         'duration_hours': float(duration_hours),
-                        'amount': str(estimated_cost)
+                        'amount': str(estimated_cost),
+                        'profile_type': serializer.validated_data['profile_type'],
+                        'idempotency_key': (
+                            command_request_data[0]
+                            if command_request_data is not None
+                            else None
+                        ),
                     }
                 }
                 
@@ -431,13 +461,20 @@ class StartParkingAPIView(APIView):
                 trans.pesapal_order_tracking_id = payment_response['order_tracking_id']
                 trans.save()
                 
-                return Response({
+                response_data = {
                     'message': 'Payment required to start session',
                     'payment_required': True,
                     'redirect_url': payment_response['redirect_url'],
                     'order_tracking_id': payment_response['order_tracking_id'],
                     'merchant_reference': merchant_reference
-                }, status=status.HTTP_200_OK)
+                }
+                record_command(
+                    request.user,
+                    command_request_data,
+                    response_data,
+                    status.HTTP_200_OK,
+                )
+                return Response(response_data, status=status.HTTP_200_OK)
             
             else:
                 return Response({'error': f'Unsupported payment method: {payment_method}'}, status=status.HTTP_400_BAD_REQUEST)
@@ -455,16 +492,20 @@ class EndParkingAPIView(APIView):
     
     @transaction.atomic
     def post(self, request):
-        session_id = request.data.get('session_id')
-        
-        if not session_id:
-            return Response({
-                'error': 'session_id is required'
-            }, status=status.HTTP_400_BAD_REQUEST)
+        serializer = EndParkingSerializer(data=request.data)
+        if not serializer.is_valid():
+            return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        command_request_data = command_request(request, 'stop')
+        if command_request_data is not None:
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            replay = replay_command(request.user, command_request_data)
+            if replay is not None:
+                return replay
         
         try:
             session = ParkingSession.objects.filter(
-                id=session_id,
+                id=serializer.validated_data['session_id'],
                 vehicle__user=request.user
             ).first()
             
@@ -474,19 +515,34 @@ class EndParkingAPIView(APIView):
                 }, status=status.HTTP_404_NOT_FOUND)
                 
             if session.status in [ParkingStatus.COMPLETED, ParkingStatus.EXPIRED, ParkingStatus.CANCELLED]:
-                return Response({
+                response_data = {
                     'message': 'Parking session already ended',
                     'session': ParkingSessionSerializer(session).data,
                     'amount_due': float(session.final_cost)
-                }, status=status.HTTP_200_OK)
+                }
+                record_command(
+                    request.user,
+                    command_request_data,
+                    response_data,
+                    status.HTTP_200_OK,
+                    parking_session=session,
+                )
+                return Response(response_data, status=status.HTTP_200_OK)
             
             session.end_session()
-            
-            return Response({
+            response_data = {
                 'message': 'Parking session ended successfully',
                 'session': ParkingSessionSerializer(session).data,
                 'amount_due': float(session.final_cost)
-            }, status=status.HTTP_200_OK)
+            }
+            record_command(
+                request.user,
+                command_request_data,
+                response_data,
+                status.HTTP_200_OK,
+                parking_session=session,
+            )
+            return Response(response_data, status=status.HTTP_200_OK)
             
         except Exception as e:
             print(f"DEBUG ERROR: {str(e)}")
@@ -503,6 +559,13 @@ class ExtendParkingAPIView(APIView):
         serializer = ExtendParkingSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+
+        command_request_data = command_request(request, 'extend')
+        if command_request_data is not None:
+            get_user_model().objects.select_for_update().get(pk=request.user.pk)
+            replay = replay_command(request.user, command_request_data)
+            if replay is not None:
+                return replay
 
         session_id = serializer.validated_data['session_id']
         additional_hours_decimal = serializer.validated_data['additional_hours']
@@ -567,12 +630,20 @@ class ExtendParkingAPIView(APIView):
                 additional_cost,
             )
             
-            return Response({
+            response_data = {
                 'message': 'Parking session extended successfully',
                 'session': ParkingSessionSerializer(session).data,
                 'new_end_time': session.planned_end_time,
                 'additional_cost': float(additional_cost)
-            }, status=status.HTTP_200_OK)
+            }
+            record_command(
+                request.user,
+                command_request_data,
+                response_data,
+                status.HTTP_200_OK,
+                parking_session=session,
+            )
+            return Response(response_data, status=status.HTTP_200_OK)
             
         except ParkingSession.DoesNotExist:
             return Response({
@@ -640,6 +711,90 @@ class UserParkingSessionsAPIView(generics.ListAPIView):
             queryset = queryset.filter(status=ParkingStatus.EXPIRED)
         
         return queryset.order_by('-created_at')
+
+class ParkingSessionNoteAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def patch(self, request, session_id):
+        note = request.data.get('note')
+        if not isinstance(note, str) or len(note) > 2000:
+            return Response(
+                {'error': 'A session note of at most 2000 characters is required.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        session = get_object_or_404(
+            ParkingSession,
+            id=session_id,
+            vehicle__user=request.user,
+        )
+        session.user_note = note.strip()
+        session.save(update_fields=['user_note', 'updated_at'])
+        return Response(
+            {'session_id': str(session.id), 'note': session.user_note},
+            status=status.HTTP_200_OK,
+        )
+
+class ParkingSessionReceiptAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request, session_id):
+        session = get_object_or_404(
+            ParkingSession.objects.select_related('vehicle', 'zone', 'country'),
+            id=session_id,
+            vehicle__user=request.user,
+        )
+        recipient = (request.user.email or '').strip()
+        if not recipient:
+            return Response(
+                {'error': 'Add an email address to your profile before requesting a receipt.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        currency = (
+            session.country.currency
+            if session.country_id and session.country
+            else 'UGX'
+        )
+        amount = session.final_cost or session.estimated_cost
+        duration = session.duration_minutes
+        german = request.data.get('locale') == 'de'
+        subject = (
+            f'Parkbeleg - {session.zone.name}'
+            if german
+            else f'Parking receipt - {session.zone.name}'
+        )
+        message = (
+            f'Zone: {session.zone.name}\n'
+            f'Fahrzeug: {session.vehicle.license_plate}\n'
+            f'Dauer: {duration} Minuten\n'
+            f'Gesamt: {amount} {currency}\n'
+            f'Beginn: {session.start_time.isoformat()}\n'
+            if german
+            else (
+                f'Zone: {session.zone.name}\n'
+                f'Vehicle: {session.vehicle.license_plate}\n'
+                f'Duration: {duration} minutes\n'
+                f'Total: {amount} {currency}\n'
+                f'Started: {session.start_time.isoformat()}\n'
+            )
+        )
+        send_mail(
+            subject=subject,
+            message=message,
+            from_email=None,
+            recipient_list=[recipient],
+            fail_silently=False,
+        )
+        return Response(
+            {
+                'message': (
+                    'Parkbeleg gesendet.'
+                    if german
+                    else 'Parking receipt sent.'
+                )
+            },
+            status=status.HTTP_200_OK,
+        )
 
 from apps.parking.services.reservation_service import ReservationService
 

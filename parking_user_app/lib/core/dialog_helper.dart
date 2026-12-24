@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/localizations.dart';
 
 class DialogHelper {
   static Future<void> showSuccess(
@@ -34,7 +35,7 @@ class DialogHelper {
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('OK'),
+            child: Text(AppLocalizations.of(context).ok),
           ),
         ],
       ),

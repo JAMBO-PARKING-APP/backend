@@ -1,13 +1,15 @@
 {% load i18n %}
+{% load static %}
 
 <footer class="footer mt-auto py-3 bg-white border-top">
     <div class="container-fluid px-4">
         <div class="row align-items-center justify-content-between">
             <div class="col-md-6 text-center text-md-start mb-2 mb-md-0">
-                <span class="text-muted small">
-                    JAMBO PARK &copy; 2024-{% now "Y" %} &bull;
-                    {% trans "Professional Parking Management Solution" %}
-                </span>
+                <div class="d-inline-flex align-items-center gap-2 text-muted small">
+                    <img src="{% static 'logo.png' %}" alt="{% trans 'Space Park logo' %}" class="footer-brand-logo">
+                    <span><strong class="text-body">Space Park Admin</strong> &copy; 2024-{% now "Y" %} &bull;
+                        {% trans "Professional Parking Management Solution" %}</span>
+                </div>
             </div>
             <div class="col-md-6 text-center text-md-end">
                 <ul class="list-inline mb-0 small">

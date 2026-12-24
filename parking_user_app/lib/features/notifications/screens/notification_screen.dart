@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:parking_user_app/core/localizations.dart';
 import 'package:parking_user_app/features/notifications/providers/notification_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -22,14 +23,15 @@ class _NotificationScreenState extends State<NotificationScreen> {
   @override
   Widget build(BuildContext context) {
     final provider = context.watch<NotificationProvider>();
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Notifications'),
+        title: Text(l10n.notifications),
         actions: [
           if (provider.unreadCount > 0)
             TextButton(
               onPressed: provider.markAllRead,
-              child: const Text('Mark all read'),
+              child: Text(l10n.markAllRead),
             ),
         ],
       ),
@@ -49,7 +51,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 children: [
                   Padding(
                     padding: const EdgeInsets.all(24),
-                    child: Text(provider.errorMessage!),
+                    child: Text(l10n.notificationLoadFailed),
                   ),
                 ],
               )
@@ -58,7 +60,7 @@ class _NotificationScreenState extends State<NotificationScreen> {
                 children: [
                   SizedBox(
                     height: 300,
-                    child: Center(child: Text('No notifications yet.')),
+                    child: Center(child: Text(l10n.noNotifications)),
                   ),
                 ],
               )

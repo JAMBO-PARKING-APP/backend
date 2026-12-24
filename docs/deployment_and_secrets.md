@@ -54,6 +54,7 @@ Never commit hardcoded secrets (API keys, passwords, tokens) to version control.
 | `DB_PASSWORD` | `jambo_admin_pass` | Password for the PostgreSQL cluster. |
 | `PESAPAL_SECRET`| `pesapal_api_key_xxx` | Grants access to your payment accounts. |
 | `GOOGLE_API_KEY`| `gemini_api_key_xxx` | Access to the Gemini AI models. |
+| `GOOGLE_MAPS_API_KEY` | Google Maps key also configured for the Android app | Loads maps in the Android apps and custom admin dashboard. |
 | `FIREBASE_JSON` | `path/to/service.json`| Infrastructure access to push notifications. |
 
 ---

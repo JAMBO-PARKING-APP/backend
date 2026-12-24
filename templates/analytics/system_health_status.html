@@ -1,0 +1,82 @@
+{% extends 'base/base.html' %}
+{% load i18n humanize %}
+
+{% block title %}{% trans "System Health" %}{% endblock %}
+{% block page_title %}{% trans "System Health" %}{% endblock %}
+{% block breadcrumb %}{% trans "Platform" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div>
+        <h2 class="h4 fw-bold mb-1">{% trans "Service health" %}</h2>
+        <p class="text-muted mb-0">{% trans "Live connectivity probes and infrastructure values. Uncollected metrics are not estimated." %}</p>
+    </div>
+    <div class="text-end">
+        <a class="btn btn-outline-primary" href=""><i class="bi bi-arrow-clockwise me-2"></i>{% trans "Refresh" %}</a>
+        <div class="small text-muted mt-2">{% trans "Last checked" %}: {{ last_checked|date:"M d, Y H:i:s" }}</div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+        <div>
+            {% if health.status == 'healthy' %}
+            <span class="badge bg-success mb-2">{% trans "Healthy" %}</span>
+            <h3 class="h5 fw-bold mb-0">{% trans "All checked services are operational." %}</h3>
+            {% elif health.status == 'warning' %}
+            <span class="badge bg-warning text-dark mb-2">{% trans "Attention required" %}</span>
+            <h3 class="h5 fw-bold mb-0">{% trans "One or more service checks need attention." %}</h3>
+            {% else %}
+            <span class="badge bg-danger mb-2">{% trans "Critical" %}</span>
+            <h3 class="h5 fw-bold mb-0">{% trans "The database probe failed." %}</h3>
+            {% endif %}
+        </div>
+        <a href="{% url 'system-settings' %}" class="btn btn-light border"><i class="bi bi-gear me-2"></i>{% trans "Configuration" %}</a>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="d-flex justify-content-between"><div><div class="small text-muted">{% trans "Database" %}</div><div class="fw-bold mt-1">{% if health.database %}{% trans "Connected" %}{% else %}{% trans "Unavailable" %}{% endif %}</div></div><i class="bi bi-database fs-4 text-primary"></i></div>
+            <div class="small text-muted mt-3">{% trans "Probe latency" %}: {% if database_response_ms != None %}{{ database_response_ms }} ms{% else %}{% trans "Unavailable" %}{% endif %}</div>
+        </div></div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="d-flex justify-content-between"><div><div class="small text-muted">{% trans "Cache" %}</div><div class="fw-bold mt-1">{% if health.redis %}{% trans "Connected" %}{% else %}{% trans "Unavailable" %}{% endif %}</div></div><i class="bi bi-lightning-charge fs-4 text-primary"></i></div>
+            <div class="small text-muted mt-3">{% trans "Connectivity probe only; cache memory is not collected." %}</div>
+        </div></div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="d-flex justify-content-between"><div><div class="small text-muted">{% trans "Celery" %}</div><div class="fw-bold mt-1">{% if health.celery %}{% trans "Heartbeat current" %}{% else %}{% trans "Heartbeat missing or stale" %}{% endif %}</div></div><i class="bi bi-list-task fs-4 text-primary"></i></div>
+            <div class="small text-muted mt-3">{% if celery_heartbeat_at %}{% trans "Last heartbeat" %}: {{ celery_heartbeat_at|date:"M d, H:i:s" }}{% else %}{% trans "No heartbeat is available." %}{% endif %}</div>
+        </div></div>
+    </div>
+    <div class="col-md-6 col-xl-3">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+            <div class="d-flex justify-content-between"><div><div class="small text-muted">{% trans "Email delivery" %}</div><div class="fw-bold mt-1">{% if health.email %}{% trans "Backend configured" %}{% else %}{% trans "Backend not configured" %}{% endif %}</div></div><i class="bi bi-envelope fs-4 text-primary"></i></div>
+            <div class="small text-muted mt-3">{% trans "Configuration check only; delivery volume and provider health are not recorded." %}</div>
+        </div></div>
+    </div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">{% trans "Disk capacity" %}</h2></div>
+    <div class="card-body">
+        {% if disk_total_bytes != None and disk_total_bytes > 0 %}
+        <div class="d-flex justify-content-between align-items-end mb-2">
+            <div><div class="small text-muted">{% trans "Used" %}</div><div class="h4 fw-bold mb-0">{{ health.disk_usage|floatformat:1 }}%</div></div>
+            <div class="text-end small text-muted">{{ disk_free_bytes|filesizeformat }} {% trans "free" %} / {{ disk_total_bytes|filesizeformat }}</div>
+        </div>
+        <div class="progress" role="progressbar" aria-label="{% trans 'Disk usage' %}" aria-valuenow="{{ health.disk_usage }}" aria-valuemin="0" aria-valuemax="100" style="height: 8px;">
+            <div class="progress-bar {% if health.disk_usage >= 90 %}bg-danger{% elif health.disk_usage >= 80 %}bg-warning{% else %}bg-success{% endif %}" style="width: {{ health.disk_usage }}%"></div>
+        </div>
+        {% else %}
+        <p class="text-muted mb-0">{% trans "Disk capacity could not be measured." %}</p>
+        {% endif %}
+        <p class="small text-muted mt-3 mb-0">{% trans "CPU, memory, bandwidth and historical uptime are not currently instrumented." %}</p>
+    </div>
+</div>
+{% endblock %}

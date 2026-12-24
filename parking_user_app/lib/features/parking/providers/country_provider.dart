@@ -40,6 +40,7 @@ class CountryProvider extends ChangeNotifier {
         throw const FormatException('No supported countries were returned.');
       }
     } catch (error) {
+      debugPrint('Failed to load supported countries: $error');
       _errorMessage = 'Unable to load supported countries: $error';
     } finally {
       _isLoading = false;

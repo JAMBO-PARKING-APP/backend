@@ -11,6 +11,10 @@
     .stat-card {
         position: relative;
         overflow: hidden;
+        color: var(--text);
+        background: var(--bg-surface);
+        border: 1px solid var(--border-color);
+        box-shadow: var(--shadow-card);
     }
 
     .stat-card::after {
@@ -20,8 +24,43 @@
         right: -20px;
         width: 100px;
         height: 100px;
-        background: rgba(255, 255, 255, 0.1);
+        background: var(--primary-lt);
         border-radius: 50%;
+        pointer-events: none;
+    }
+
+    .stat-card > .card-body {
+        position: relative;
+        z-index: 1;
+    }
+
+    .stat-icon {
+        display: grid;
+        width: 48px;
+        height: 48px;
+        place-items: center;
+        border-radius: 50%;
+        font-size: 1.4rem;
+    }
+
+    .stat-icon-primary {
+        color: var(--primary);
+        background: var(--primary-lt);
+    }
+
+    .stat-icon-success {
+        color: var(--green);
+        background: var(--green-lt);
+    }
+
+    .stat-icon-warning {
+        color: #b45309;
+        background: var(--yellow-lt);
+    }
+
+    .stat-icon-danger {
+        color: var(--red);
+        background: var(--red-lt);
     }
 
     .activity-row:hover {
@@ -50,78 +89,82 @@
 <!-- Metrics Grid -->
 <div class="row g-4 mb-4">
     <div class="col-xl-3 col-md-6">
-        <div class="card stat-card bg-primary text-white border-0">
+        <div class="card stat-card stat-card-primary">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between">
                     <div>
-                        <p class="text-white-50 mb-1 small text-uppercase fw-bold">{% trans "Active Sessions" %}</p>
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">{% trans "Active Sessions" %}</p>
                         <h2 class="mb-0 fw-bold">{{ active_sessions }}</h2>
                     </div>
-                    <div class="bg-white-20 p-3 rounded-circle" style="background: rgba(255,255,255,0.2);">
-                        <i class="bi bi-car-front fs-3"></i>
+                    <div class="stat-icon stat-icon-primary">
+                        <i class="bi bi-car-front"></i>
                     </div>
                 </div>
                 <div class="mt-3 small">
-                    <span class="text-white-50"><i class="bi bi-arrow-up me-1"></i>12% </span>
-                    <span>{% trans "since last hour" %}</span>
+                    <span class="text-muted">{{ today_sessions }}</span>
+                    <span>{% trans "started today" %}</span>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="col-xl-3 col-md-6">
-        <div class="card stat-card bg-success text-white border-0">
+        <div class="card stat-card stat-card-success">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between">
                     <div>
-                        <p class="text-white-50 mb-1 small text-uppercase fw-bold">{% trans "Today's Revenue" %}</p>
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">{% trans "Today's Revenue" %}</p>
                         <h2 class="mb-0 fw-bold">{{ currency_symbol }}{{ today_revenue|floatformat:0 }}</h2>
                     </div>
-                    <div class="bg-white-20 p-3 rounded-circle" style="background: rgba(255,255,255,0.2);">
-                        <i class="bi bi-wallet2 fs-3"></i>
+                    <div class="stat-icon stat-icon-success">
+                        <i class="bi bi-wallet2"></i>
                     </div>
                 </div>
                 <div class="mt-3 small">
-                    <span class="text-white-50"><i class="bi bi-arrow-up me-1"></i>5.4% </span>
+                    {% if revenue_change != None %}
+                    <span class="text-muted"><i class="bi bi-arrow-{% if revenue_change >= 0 %}up{% else %}down{% endif %} me-1"></i>{{ revenue_change|floatformat:1 }}%</span>
                     <span>{% trans "vs yesterday" %}</span>
+                    {% else %}
+                    <span class="text-muted">{% trans "No previous-day comparison" %}</span>
+                    {% endif %}
                 </div>
             </div>
         </div>
     </div>
 
     <div class="col-xl-3 col-md-6">
-        <div class="card stat-card bg-warning text-white border-0">
+        <div class="card stat-card stat-card-warning">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between">
                     <div>
-                        <p class="text-white-50 mb-1 small text-uppercase fw-bold">{% trans "Zone Occupancy" %}</p>
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">{% trans "Zone Occupancy" %}</p>
                         <h2 class="mb-0 fw-bold">{{ average_occupancy|floatformat:1 }}%</h2>
                     </div>
-                    <div class="bg-white-20 p-3 rounded-circle" style="background: rgba(255,255,255,0.2);">
-                        <i class="bi bi-geo-alt fs-3"></i>
+                    <div class="stat-icon stat-icon-warning">
+                        <i class="bi bi-geo-alt"></i>
                     </div>
                 </div>
                 <div class="mt-3 small">
-                    <span class="text-white-50">{% trans "Peak demand reached" %}</span>
+                    <span class="text-muted">{{ total_slots }} {% trans "registered spaces" %}</span>
                 </div>
             </div>
         </div>
     </div>
 
     <div class="col-xl-3 col-md-6">
-        <div class="card stat-card bg-danger text-white border-0">
+        <div class="card stat-card stat-card-danger">
             <div class="card-body p-4">
                 <div class="d-flex justify-content-between">
                     <div>
-                        <p class="text-white-50 mb-1 small text-uppercase fw-bold">{% trans "Violation Alerts" %}</p>
+                        <p class="text-muted mb-1 small text-uppercase fw-bold">{% trans "Violation Alerts" %}</p>
                         <h2 class="mb-0 fw-bold">{{ total_violations }}</h2>
                     </div>
-                    <div class="bg-white-20 p-3 rounded-circle" style="background: rgba(255,255,255,0.2);">
-                        <i class="bi bi-shield-exclamation fs-3"></i>
+                    <div class="stat-icon stat-icon-danger">
+                        <i class="bi bi-shield-exclamation"></i>
                     </div>
                 </div>
                 <div class="mt-3 small">
-                    <span class="text-white-50">{% trans "Requires immediate attention" %}</span>
+                    <span class="text-muted">{{ violations_today }} {% trans "issued today" %}</span>
                 </div>
             </div>
         </div>
@@ -139,8 +182,7 @@
                         {% trans "Last 7 Days" %} <i class="bi bi-chevron-down ms-1"></i>
                     </button>
                     <ul class="dropdown-menu">
-                        <li><a class="dropdown-item" href="#">{% trans "Last 24 Hours" %}</a></li>
-                        <li><a class="dropdown-item" href="#">{% trans "Last Month" %}</a></li>
+                        <li><a class="dropdown-item" href="{% url 'revenue-report' %}">{% trans "Open Revenue Report" %}</a></li>
                     </ul>
                 </div>
             </div>
@@ -167,7 +209,7 @@
                             <span class="p-1 rounded-circle me-2" style="background-color: var(--primary);"></span>
                             <span>{{ label }}</span>
                         </div>
-                        <span class="fw-bold small">{{ count }}</span>
+                        <span class="fw-bold small">{{ count|floatformat:1 }}%</span>
                     </div>
                     {% endfor %}
                 </div>
@@ -179,27 +221,27 @@
 <!-- Quick Link Row -->
 <div class="row g-3 mb-4">
     <div class="col-md-3">
-        <a href="{% url 'zone-list' %}" class="card quick-action-card text-decoration-none p-3 text-center">
+        <a href="{% url 'zone-create' %}" class="card quick-action-card text-decoration-none p-3 text-center">
             <i class="bi bi-plus-square text-primary fs-3 mb-2"></i>
-            <span class="fw-bold text-dark small">{% trans "Create Session" %}</span>
+            <span class="fw-bold text-dark small">{% trans "Create Parking Zone" %}</span>
         </a>
     </div>
     <div class="col-md-3">
-        <a href="{% url 'user-list' %}" class="card quick-action-card text-decoration-none p-3 text-center">
+        <a href="{% url 'user-create' %}" class="card quick-action-card text-decoration-none p-3 text-center">
             <i class="bi bi-person-plus text-success fs-3 mb-2"></i>
             <span class="fw-bold text-dark small">{% trans "Add Driver" %}</span>
         </a>
     </div>
     <div class="col-md-3">
-        <a href="#" onclick="showCheckPlateModal()" class="card quick-action-card text-decoration-none p-3 text-center">
+        <a href="#" onclick="bootstrap.Modal.getOrCreateInstance(document.getElementById('checkPlateModal')).show(); return false;" class="card quick-action-card text-decoration-none p-3 text-center">
             <i class="bi bi-search text-warning fs-3 mb-2"></i>
             <span class="fw-bold text-dark small">{% trans "Inspect Plate" %}</span>
         </a>
     </div>
     <div class="col-md-3">
-        <a href="#" class="card quick-action-card text-decoration-none p-3 text-center">
+        <a href="{% url 'violation-create' %}" class="card quick-action-card text-decoration-none p-3 text-center">
             <i class="bi bi-file-earmark-plus text-danger fs-3 mb-2"></i>
-            <span class="fw-bold text-dark small">{% trans "Issue Ticket" %}</span>
+            <span class="fw-bold text-dark small">{% trans "Issue Violation" %}</span>
         </a>
     </div>
 </div>
@@ -230,17 +272,16 @@
                                 <div class="d-flex align-items-center">
                                     <div class="avatar-sm bg-light text-primary rounded me-2 d-flex align-items-center justify-content-center fw-bold"
                                         style="width: 32px; height: 32px;">
-                                        {{ session.vehicle.license_plate|first }}
+                                        {% if session.vehicle %}{{ session.vehicle.license_plate|first }}{% else %}{{ session.guest_license_plate|first }}{% endif %}
                                     </div>
                                     <div>
-                                        <div class="fw-bold small">{{ session.vehicle.license_plate }}</div>
-                                        <div class="text-muted" style="font-size: 0.7rem;">{{ session.vehicle.make }} {{
-                                            session.vehicle.model }}</div>
+                                        <div class="fw-bold small">{% if session.vehicle %}{{ session.vehicle.license_plate }}{% else %}{{ session.guest_license_plate }}{% endif %}</div>
+                                        <div class="text-muted" style="font-size: 0.7rem;">{% if session.vehicle %}{{ session.vehicle.make }} {{ session.vehicle.model }}{% else %}{% trans "Guest session" %}{% endif %}</div>
                                     </div>
                                 </div>
                             </td>
                             <td><span class="small">{{ session.zone.name }}</span></td>
-                            <td><span class="small text-muted">{{ session.created_at|timesince }}</span></td>
+                            <td><span class="small text-muted">{{ session.start_time|timesince }}</span></td>
                             <td>
                                 <span
                                     class="badge bg-{% if session.status == 'active' %}success{% elif session.status == 'overdue' %}danger{% else %}secondary{% endif %}-soft px-2 py-1">
@@ -249,7 +290,8 @@
                             </td>
                             <td class="pe-3 text-end">
                                 <button class="btn btn-sm btn-icon border-0 bg-light"
-                                    onclick="terminateSession('{{ session.id }}', '{{ session.vehicle.license_plate }}')">
+                                    data-url="{% url 'terminate-session-ajax' session_id=session.id %}"
+                                    onclick="terminateSession(this.dataset.url, '{% if session.vehicle %}{{ session.vehicle.license_plate|escapejs }}{% else %}{{ session.guest_license_plate|escapejs }}{% endif %}')">
                                     <i class="bi bi-stop-circle text-danger"></i>
                                 </button>
                             </td>
@@ -290,9 +332,7 @@
                             <td class="fw-bold small">{{ currency_symbol }}{{ v.fine_amount }}</td>
                             <td><span class="small text-muted">{{ v.created_at|timesince }}</span></td>
                             <td class="pe-3 text-end">
-                                <button class="btn btn-sm btn-icon border-0 bg-light">
-                                    <i class="bi bi-eye text-primary"></i>
-                                </button>
+                                <span class="badge {% if v.is_paid %}bg-success{% else %}bg-warning text-dark{% endif %}">{% if v.is_paid %}{% trans "Paid" %}{% else %}{% trans "Unpaid" %}{% endif %}</span>
                             </td>
                         </tr>
                         {% empty %}
@@ -302,6 +342,80 @@
                         {% endfor %}
                     </tbody>
                 </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-4 mt-1">
+    <div class="col-lg-7">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">{% trans "Upcoming & Pending Reservations" %}</h6>
+                <a href="{% url 'reservation-list' %}" class="btn btn-sm btn-link text-decoration-none">{% trans "Manage Reservations" %}</a>
+            </div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="bg-light">
+                        <tr>
+                            <th class="ps-3 border-0 small text-uppercase text-muted">{% trans "Vehicle" %}</th>
+                            <th class="border-0 small text-uppercase text-muted">{% trans "Zone" %}</th>
+                            <th class="border-0 small text-uppercase text-muted">{% trans "Reserved From" %}</th>
+                            <th class="pe-3 border-0 small text-uppercase text-muted">{% trans "Status" %}</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for reservation in recent_reservations %}
+                        <tr>
+                            <td class="ps-3 fw-semibold small">{{ reservation.vehicle.license_plate }}</td>
+                            <td class="small">{{ reservation.zone.name }}</td>
+                            <td class="small text-muted">{{ reservation.reserved_from|date:"M d, H:i" }}</td>
+                            <td class="pe-3"><span class="badge bg-light text-dark border">{{ reservation.get_status_display }}</span></td>
+                        </tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center py-4 text-muted small">{% trans "No open reservations" %}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-5">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between align-items-center">
+                <h6 class="mb-0 fw-bold">{% trans "Operations at a Glance" %}</h6>
+                <span class="small text-muted">{% trans "Current period" %}</span>
+            </div>
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <div>
+                        <div class="small text-muted">{% trans "Revenue this month" %}</div>
+                        <div class="fw-bold fs-5">{{ currency_symbol }}{{ month_revenue|floatformat:0 }}</div>
+                    </div>
+                    <a href="{% url 'revenue-report' %}" class="btn btn-sm btn-outline-primary">{% trans "Reports" %}</a>
+                </div>
+                <div class="progress mb-3" role="progressbar" aria-label="{% trans 'Monthly revenue comparison' %}" aria-valuenow="{{ month_revenue_percent }}" aria-valuemin="0" aria-valuemax="100" style="height: 6px;">
+                    <div class="progress-bar" style="width: {{ month_revenue_percent }}%"></div>
+                </div>
+                <div class="d-flex justify-content-between small mb-4">
+                    <span class="text-muted">{% trans "Reservations this month" %}</span>
+                    <span class="fw-semibold">{{ month_reservations }}</span>
+                </div>
+                <div class="d-flex justify-content-between small mb-4">
+                    <span class="text-muted">{% trans "Unresolved violations" %}</span>
+                    <a href="{% url 'violation-list' %}?status=unpaid" class="fw-semibold text-danger text-decoration-none">{{ violations_pending }}</a>
+                </div>
+                <div class="d-flex justify-content-between small mb-4">
+                    <span class="text-muted">{% trans "Pending refunds" %}</span>
+                    <a href="{% url 'refund-list' %}?status=pending" class="fw-semibold text-decoration-none">{{ pending_refunds }}</a>
+                </div>
+                <hr>
+                <div class="d-flex flex-wrap gap-2">
+                    <a href="{% url 'zone-list' %}" class="btn btn-sm btn-light border"><i class="bi bi-geo-alt me-1"></i>{% trans "Zones" %}</a>
+                    <a href="{% url 'officer-status' %}" class="btn btn-sm btn-light border"><i class="bi bi-person-badge me-1"></i>{% trans "Officers" %}</a>
+                    <a href="{% url 'chat-list' %}" class="btn btn-sm btn-light border"><i class="bi bi-chat-dots me-1"></i>{% trans "Support" %}</a>
+                    <a href="{% url 'system-health' %}" class="btn btn-sm btn-light border"><i class="bi bi-heart-pulse me-1"></i>{% trans "System health" %}</a>
+                </div>
             </div>
         </div>
     </div>
@@ -332,8 +446,8 @@
                         label: '{% trans "Revenue" %}',
                         data: revenueData,
                         fill: true,
-                        borderColor: '#1890ff',
-                        backgroundColor: 'rgba(24, 144, 255, 0.05)',
+                        borderColor: '#1ABB9C',
+                        backgroundColor: 'rgba(26, 187, 156, 0.08)',
                         tension: 0.4,
                         borderWidth: 2,
                         pointRadius: 0,
@@ -345,11 +459,12 @@
                     maintainAspectRatio: false,
                     plugins: { legend: { display: false } },
                     scales: {
-                        x: { grid: { display: false }, ticks: { font: { size: 11 } } },
+                        x: { grid: { display: false }, ticks: { color: '#7e8896', font: { size: 11 } } },
                         y: {
                             beginAtZero: true,
-                            grid: { color: '#f0f0f0' },
+                            grid: { color: '#e6e7eb' },
                             ticks: {
+                                color: '#7e8896',
                                 font: { size: 11 },
                                 callback: value => '{{ currency_symbol }}' + value
                             }
@@ -367,7 +482,7 @@
                     labels: occupancyLabels,
                     datasets: [{
                         data: occupancyData,
-                        backgroundColor: ['#1890ff', '#52c41a', '#faad14', '#ff4d4f', '#722ed1'],
+                        backgroundColor: ['#1ABB9C', '#066FD1', '#2FB344', '#F59F00', '#D63939'],
                         borderWidth: 0,
                         hoverOffset: 10
                     }]
@@ -382,7 +497,7 @@
         }
 
     // --- DASHBOARD ACTIONS ---
-    window.terminateSession = function (id, plate) {
+    window.terminateSession = function (url, plate) {
         confirmAction({
             title: '{% trans "Terminate Session?" %}',
             text: '{% trans "Stop current parking for plate" %} ' + plate,
@@ -390,7 +505,7 @@
             confirmText: '{% trans "End Session Now" %}',
             onConfirm: function () {
                 $.ajax({
-                    url: '/ajax/sessions/' + id + '/terminate/',
+                    url: url,
                     type: 'POST',
                     success: function (res) {
                         showToast('{% trans "Session ended successfully" %}');

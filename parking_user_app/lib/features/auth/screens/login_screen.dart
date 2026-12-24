@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/localizations.dart';
+import 'package:parking_user_app/core/settings_provider.dart';
 import 'package:parking_user_app/features/auth/providers/auth_provider.dart';
 import 'package:parking_user_app/features/auth/screens/register_screen.dart';
 import 'package:provider/provider.dart';
@@ -37,14 +39,15 @@ class _LoginScreenState extends State<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       body: Container(
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             colors: [
-              AppTheme.primaryDark,
-              AppTheme.primaryColor,
-              AppTheme.primarySoft,
+              AppTheme.backgroundColor,
+              AppTheme.backgroundColor,
+              AppTheme.backgroundColor,
             ],
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
@@ -75,6 +78,11 @@ class _LoginScreenState extends State<LoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: _LoginLanguagePicker(l10n: l10n),
+                        ),
+                        const SizedBox(height: 10),
                         Center(
                           child: Image.asset(
                             'assets/images/logo.png',
@@ -91,13 +99,16 @@ class _LoginScreenState extends State<LoginScreen> {
                         ),
                         const SizedBox(height: 22),
                         Text(
-                          'Welcome back',
-                          style: Theme.of(context).textTheme.headlineMedium,
+                          l10n.welcomeBack,
+                          style: Theme.of(context).textTheme.headlineMedium
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Sign in to find parking, manage your sessions and keep every trip moving.',
-                          style: Theme.of(context).textTheme.bodyMedium,
+                          l10n.loginSubtitle,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.bodyMedium?.copyWith(height: 1.5),
                         ),
                         const SizedBox(height: 24),
                         Consumer<CountryProvider>(
@@ -117,8 +128,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    countryProv.errorMessage ??
-                                        'Countries are unavailable.',
+                                    l10n.countriesUnavailable,
                                     style: const TextStyle(
                                       color: AppTheme.errorColor,
                                     ),
@@ -126,7 +136,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   TextButton.icon(
                                     onPressed: countryProv.loadCountries,
                                     icon: const Icon(Icons.refresh_rounded),
-                                    label: const Text('Retry'),
+                                    label: Text(l10n.retry),
                                   ),
                                 ],
                               );
@@ -144,9 +154,9 @@ class _LoginScreenState extends State<LoginScreen> {
                             return DropdownButtonFormField<String>(
                               initialValue: _countryCode,
                               isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Country / calling code',
-                                prefixIcon: Icon(Icons.public_rounded),
+                              decoration: InputDecoration(
+                                labelText: l10n.countryCallingCode,
+                                prefixIcon: const Icon(Icons.public_rounded),
                               ),
                               items: countryProv.countries.map((c) {
                                 return DropdownMenuItem(
@@ -169,14 +179,14 @@ class _LoginScreenState extends State<LoginScreen> {
                           controller: _phoneController,
                           keyboardType: TextInputType.phone,
                           autofillHints: const [AutofillHints.telephoneNumber],
-                          decoration: const InputDecoration(
-                            labelText: 'Phone number',
-                            hintText: '7XXXXXXXX',
-                            prefixIcon: Icon(Icons.phone_rounded),
+                          decoration: InputDecoration(
+                            labelText: l10n.phoneNumber,
+                            hintText: l10n.phoneNumberHint,
+                            prefixIcon: const Icon(Icons.phone_rounded),
                           ),
                           validator: (value) {
                             if (value == null || value.trim().length < 9) {
-                              return 'Enter a valid phone number';
+                              return l10n.validPhoneNumber;
                             }
                             return null;
                           },
@@ -186,7 +196,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           controller: _passwordController,
                           obscureText: _obscure,
                           decoration: InputDecoration(
-                            labelText: 'Password',
+                            labelText: l10n.passwordLabel,
                             suffixIcon: IconButton(
                               onPressed: () =>
                                   setState(() => _obscure = !_obscure),
@@ -200,7 +210,7 @@ class _LoginScreenState extends State<LoginScreen> {
                           ),
                           validator: (value) {
                             if (value == null || value.length < 6) {
-                              return 'Enter your password';
+                              return l10n.passwordRequired;
                             }
                             return null;
                           },
@@ -209,6 +219,11 @@ class _LoginScreenState extends State<LoginScreen> {
                         SizedBox(
                           width: double.infinity,
                           child: FilledButton(
+                            style: FilledButton.styleFrom(
+                              backgroundColor: AppTheme.primaryColor,
+                              foregroundColor: Colors.white,
+                              minimumSize: const Size.fromHeight(54),
+                            ),
                             onPressed: auth.status == AuthStatus.authenticating
                                 ? null
                                 : _submit,
@@ -220,20 +235,20 @@ class _LoginScreenState extends State<LoginScreen> {
                                       strokeWidth: 2,
                                     ),
                                   )
-                                : const Text('Sign in'),
+                                : Text(l10n.signIn),
                           ),
                         ),
                         const SizedBox(height: 12),
                         if ((auth.errorMessage ?? '').isNotEmpty)
                           Text(
-                            auth.errorMessage!,
+                            l10n.loginFailed,
                             style: const TextStyle(color: AppTheme.errorColor),
                           ),
                         const SizedBox(height: 12),
                         Row(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Text('New here?'),
+                            Flexible(child: Text(l10n.newHere)),
                             TextButton(
                               onPressed: () {
                                 Navigator.of(context).push(
@@ -242,7 +257,7 @@ class _LoginScreenState extends State<LoginScreen> {
                                   ),
                                 );
                               },
-                              child: const Text('Create account'),
+                              child: Text(l10n.createAccount),
                             ),
                           ],
                         ),
@@ -259,12 +274,13 @@ class _LoginScreenState extends State<LoginScreen> {
   }
 
   Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context);
     if (!_formKey.currentState!.validate()) return;
     final countries = context.read<CountryProvider>().countries;
     if (countries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Load a country before signing in.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.loadCountryBeforeLogin)));
       return;
     }
     final selectedCountry = countries.firstWhere(
@@ -277,13 +293,72 @@ class _LoginScreenState extends State<LoginScreen> {
       _passwordController.text,
     );
     if (!success && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.read<AuthProvider>().errorMessage ?? 'Login failed',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.loginFailed)));
     }
   }
+}
+
+class _LoginLanguagePicker extends StatelessWidget {
+  const _LoginLanguagePicker({required this.l10n});
+
+  final AppLocalizations l10n;
+
+  @override
+  Widget build(BuildContext context) => Consumer<SettingsProvider>(
+    builder: (context, settings, _) => PopupMenuButton<String>(
+      tooltip: l10n.chooseLanguage,
+      onSelected: (code) => settings.setLanguage(Locale(code)),
+      itemBuilder: (context) => settings.supportedLocales
+          .map(
+            (locale) => PopupMenuItem(
+              value: locale.languageCode,
+              child: Row(
+                children: [
+                  if (settings.currentLocale.languageCode ==
+                      locale.languageCode)
+                    const Icon(Icons.check_rounded, size: 18)
+                  else
+                    const SizedBox(width: 18),
+                  const SizedBox(width: 8),
+                  Text(
+                    SettingsProvider.languageNames[locale.languageCode] ??
+                        locale.languageCode,
+                  ),
+                ],
+              ),
+            ),
+          )
+          .toList(),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 9),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: AppTheme.borderColor),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.language_rounded,
+              size: 18,
+              color: AppTheme.primaryColor,
+            ),
+            const SizedBox(width: 6),
+            Text(
+              settings.currentLocale.languageCode.toUpperCase(),
+              style: const TextStyle(
+                color: AppTheme.primaryDark,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(width: 4),
+            const Icon(Icons.keyboard_arrow_down_rounded, size: 18),
+          ],
+        ),
+      ),
+    ),
+  );
 }

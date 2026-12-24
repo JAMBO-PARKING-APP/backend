@@ -11,6 +11,7 @@ import threading
 from datetime import timedelta
 from django.contrib.auth import authenticate
 from django.utils import timezone
+from django.db import transaction
 from django.db.models import Q
 from django.core.mail import EmailMessage
 from django.conf import settings
@@ -267,8 +268,11 @@ class VehicleListCreateAPIView(generics.ListCreateAPIView):
         license_plate = serializer.validated_data.get('license_plate')
         if Vehicle.objects.filter(license_plate=license_plate).exists():
             raise serializers.ValidationError({'license_plate': 'Vehicle with this license plate already exists'})
-        
-        serializer.save(user=self.request.user)
+        is_default = not self.request.user.vehicles.filter(
+            is_active=True,
+            is_default=True,
+        ).exists()
+        serializer.save(user=self.request.user, is_default=is_default)
 
 class VehicleDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     """Get, update, or delete a specific vehicle"""
@@ -278,11 +282,46 @@ class VehicleDetailAPIView(generics.RetrieveUpdateDestroyAPIView):
     def get_queryset(self):
         return self.request.user.vehicles.filter(is_active=True).order_by('-created_at')
     
+    @transaction.atomic
     def destroy(self, request, *args, **kwargs):
+        User.objects.select_for_update().get(pk=request.user.pk)
         instance = self.get_object()
+        if request.user.vehicles.filter(is_active=True).count() <= 1:
+            return Response(
+                {'error': 'At least one vehicle must remain.'},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        was_default = instance.is_default
         instance.is_active = False
+        instance.is_default = False
         instance.save()
+        if was_default:
+            replacement = request.user.vehicles.filter(is_active=True).first()
+            if replacement:
+                replacement.is_default = True
+                replacement.save(update_fields=['is_default'])
         return Response({'message': 'Vehicle removed successfully'}, status=status.HTTP_204_NO_CONTENT)
+
+class SetDefaultVehicleAPIView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    @transaction.atomic
+    def post(self, request, pk):
+        User.objects.select_for_update().get(pk=request.user.pk)
+        vehicle = request.user.vehicles.select_for_update().get(
+            id=pk,
+            is_active=True,
+        )
+        request.user.vehicles.filter(
+            is_active=True,
+            is_default=True,
+        ).exclude(id=vehicle.id).update(is_default=False)
+        vehicle.is_default = True
+        vehicle.save(update_fields=['is_default'])
+        return Response(
+            {'vehicle': VehicleSerializer(vehicle).data},
+            status=status.HTTP_200_OK,
+        )
 
 class PaymentMethodListAPIView(generics.ListAPIView):
     """List user's payment methods"""

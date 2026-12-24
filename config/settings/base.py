@@ -314,6 +314,7 @@ FIREBASE_CREDENTIALS_PATH = Path(
 )
 FIREBASE_ENABLED = config('FIREBASE_ENABLED', default=True, cast=bool)
 GOOGLE_API_KEY = config('GOOGLE_API_KEY', default='')
+GOOGLE_MAPS_API_KEY = config('GOOGLE_MAPS_API_KEY', default='')
 
 CELERY_BEAT_SCHEDULE = {
     'check-expired-sessions': {

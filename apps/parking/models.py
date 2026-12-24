@@ -106,6 +106,8 @@ class ZoneType(models.TextChoices):
 class Zone(RegionalModel, BaseModel):
     name = models.CharField(max_length=100)
     description = models.TextField(blank=True)
+    operator_name = models.CharField(max_length=150, blank=True)
+    map_polygon = models.JSONField(default=list, blank=True)
     hourly_rate = models.DecimalField(max_digits=12, decimal_places=2)
     owner = models.ForeignKey('accounts.User', on_delete=models.SET_NULL, null=True, blank=True, related_name='owned_zones', help_text=_("Owner for private parking zones"))
     zone_type = models.CharField(max_length=20, choices=ZoneType.choices, default=ZoneType.COMPANY)
@@ -116,6 +118,8 @@ class Zone(RegionalModel, BaseModel):
     is_active = models.BooleanField(default=True, db_index=True)
     supports_dynamic_pricing = models.BooleanField(default=False, help_text=_("Toggle dynamic pricing for this zone"))
     supports_reservations = models.BooleanField(default=True, help_text=_("Toggle if this zone supports reservations"))
+    supports_anpr = models.BooleanField(default=False)
+    supports_ev = models.BooleanField(default=False)
     latitude = models.DecimalField(max_digits=9, decimal_places=6)
     longitude = models.DecimalField(max_digits=9, decimal_places=6)
     radius_meters = models.IntegerField(default=100)
@@ -309,6 +313,11 @@ class DrivePath(BaseModel):
         return f"{self.zone.name} - {self.name}"
 
 class ParkingSession(RegionalModel, BaseModel):
+    PROFILE_CHOICES = [
+        ('private', _('Private')),
+        ('business', _('Business')),
+    ]
+
     vehicle = models.ForeignKey('accounts.Vehicle', on_delete=models.CASCADE, related_name='parking_sessions', null=True, blank=True)
     guest_license_plate = models.CharField(max_length=20, null=True, blank=True, help_text=_("Plate number for non-app users"))
     zone = models.ForeignKey(Zone, on_delete=models.CASCADE, related_name='sessions')
@@ -317,6 +326,8 @@ class ParkingSession(RegionalModel, BaseModel):
     planned_end_time = models.DateTimeField()
     actual_end_time = models.DateTimeField(null=True, blank=True, db_index=True)
     status = models.CharField(max_length=20, choices=ParkingStatus.choices, default=ParkingStatus.ACTIVE, db_index=True)
+    profile_type = models.CharField(max_length=10, choices=PROFILE_CHOICES, default='private')
+    user_note = models.TextField(blank=True)
     estimated_cost = models.DecimalField(max_digits=12, decimal_places=2)
     final_cost = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True)
     can_extend = models.BooleanField(default=True, help_text=_("Whether this session can be extended or is constrained by an upcoming reservation"))
@@ -548,6 +559,38 @@ class ParkingSession(RegionalModel, BaseModel):
             f"Status: {self.status.upper()}",
         ]
         return "\r\n".join(data)
+
+class ParkingCommand(BaseModel):
+    ACTION_CHOICES = [
+        ('start', _('Start')),
+        ('extend', _('Extend')),
+        ('stop', _('Stop')),
+    ]
+
+    user = models.ForeignKey('accounts.User', on_delete=models.CASCADE, related_name='parking_commands')
+    idempotency_key = models.CharField(max_length=100)
+    action = models.CharField(max_length=10, choices=ACTION_CHOICES)
+    request_fingerprint = models.CharField(max_length=64)
+    parking_session = models.ForeignKey(
+        ParkingSession,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name='commands',
+    )
+    response_status = models.PositiveSmallIntegerField(default=200)
+    response_data = models.JSONField(default=dict, blank=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=['user', 'idempotency_key'],
+                name='prk_cmd_user_key_uniq',
+            ),
+        ]
+
+    def __str__(self):
+        return f'{self.action} - {self.idempotency_key}'
 
 class Reservation(RegionalModel, BaseModel):
     STATUS_CHOICES = [

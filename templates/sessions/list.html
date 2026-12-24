@@ -26,7 +26,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Active Sessions" %}</h6>
-                        <h4 class="mb-0">{{ sessions|length }}</h4>
+                        <h4 class="mb-0">{{ active_count }}</h4>
                     </div>
                     <i class="bi bi-car-front display-6 text-white-50"></i>
                 </div>
@@ -39,7 +39,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Today's Sessions" %}</h6>
-                        <h4 class="mb-0">--</h4>
+                        <h4 class="mb-0">{{ today_count }}</h4>
                     </div>
                     <i class="bi bi-calendar-day display-6 text-white-50"></i>
                 </div>
@@ -52,7 +52,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Expired Sessions" %}</h6>
-                        <h4 class="mb-0">--</h4>
+                        <h4 class="mb-0">{{ expired_count }}</h4>
                     </div>
                     <i class="bi bi-clock display-6 text-white-50"></i>
                 </div>
@@ -65,7 +65,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Revenue Today" %}</h6>
-                        <h4 class="mb-0">$--</h4>
+                        <h4 class="mb-0">{{ currency_symbol }}{{ today_revenue|floatformat:2 }}</h4>
                     </div>
                     <i class="bi bi-currency-dollar display-6 text-white-50"></i>
                 </div>
@@ -79,16 +79,16 @@
     <div class="card-header">
         <div class="d-flex justify-content-between align-items-center">
             <h6 class="card-title mb-0">{% trans "All Sessions" %}</h6>
-            <div class="btn-group btn-group-sm">
-                <button class="btn btn-outline-secondary active" onclick="filterSessions('all')">{% trans "All"
-                    %}</button>
-                <button class="btn btn-outline-secondary" onclick="filterSessions('active')">{% trans "Active"
-                    %}</button>
-                <button class="btn btn-outline-secondary" onclick="filterSessions('completed')">{% trans "Completed"
-                    %}</button>
-                <button class="btn btn-outline-secondary" onclick="filterSessions('expired')">{% trans "Expired"
-                    %}</button>
-            </div>
+            <form method="get" class="d-flex gap-2">
+                <input class="form-control form-control-sm" name="search" value="{{ request.GET.search }}" placeholder="{% trans 'Plate, user or zone' %}">
+                <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                    <option value="">{% trans "All statuses" %}</option>
+                    <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>{% trans "Active" %}</option>
+                    <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>{% trans "Completed" %}</option>
+                    <option value="cancelled" {% if request.GET.status == 'cancelled' %}selected{% endif %}>{% trans "Cancelled" %}</option>
+                </select>
+                <button type="submit" class="btn btn-sm btn-primary">{% trans "Search" %}</button>
+            </form>
         </div>
     </div>
     <div class="card-body p-0">
@@ -111,9 +111,9 @@
                     <tr class="session-row" data-status="{{ session.status }}">
                         <td>
                             <div>
-                                <strong>{{ session.vehicle.license_plate }}</strong>
+                                <strong>{% if session.vehicle %}{{ session.vehicle.license_plate }}{% else %}{{ session.guest_license_plate }}{% endif %}</strong>
                                 <br>
-                                <small class="text-muted">{{ session.vehicle.user.full_name }}</small>
+                                <small class="text-muted">{% if session.vehicle %}{{ session.vehicle.user.full_name }}{% else %}{% trans "Guest session" %}{% endif %}</small>
                             </div>
                         </td>
                         <td>
@@ -161,26 +161,32 @@
                         <td>
                             <div>
                                 {% if session.final_cost %}
-                                <strong class="text-success">${{ session.final_cost }}</strong>
+                                <strong class="text-success">{{ currency_symbol }}{{ session.final_cost }}</strong>
                                 {% else %}
-                                <span class="text-muted">${{ session.estimated_cost }}</span>
+                                <span class="text-muted">{{ currency_symbol }}{{ session.estimated_cost }}</span>
                                 <br>
                                 <small class="text-muted">{% trans "Estimated" %}</small>
                                 {% endif %}
                             </div>
                         </td>
                         <td>
-                            <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-info" onclick="viewSessionDetails('{{ session.pk }}')"
-                                    title="{% trans 'View Details' %}">
-                                    <i class="bi bi-eye"></i>
+                            <div class="dropdown">
+                                <button class="row-action-trigger" type="button" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="{% trans 'Actions for session' %} {{ session.pk }}">
+                                    <i class="bi bi-three-dots-vertical"></i>
                                 </button>
-                                {% if session.status == 'active' %}
-                                <button class="btn btn-outline-warning" onclick="endSession('{{ session.pk }}')"
-                                    title="{% trans 'End Session' %}">
-                                    <i class="bi bi-stop-circle"></i>
-                                </button>
-                                {% endif %}
+                                <ul class="dropdown-menu dropdown-menu-end row-action-menu">
+                                    <li><a class="dropdown-item" href="{% url 'session-detail' pk=session.pk %}">
+                                        <i class="bi bi-eye"></i>{% trans "View details" %}
+                                    </a></li>
+                                    {% if session.status == 'active' %}
+                                    <li><button class="dropdown-item text-danger" type="button"
+                                        data-url="{% url 'terminate-session-ajax' session_id=session.pk %}"
+                                        onclick="endSession(this.dataset.url)">
+                                        <i class="bi bi-stop-circle"></i>{% trans "End session" %}
+                                    </button></li>
+                                    {% endif %}
+                                </ul>
                             </div>
                         </td>
                     </tr>
@@ -206,7 +212,7 @@
     <ul class="pagination justify-content-center">
         {% if page_obj.has_previous %}
         <li class="page-item">
-            <a class="page-link" href="?page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
+            <a class="page-link" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
         </li>
         {% endif %}
 
@@ -217,7 +223,7 @@
 
         {% if page_obj.has_next %}
         <li class="page-item">
-            <a class="page-link" href="?page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
+            <a class="page-link" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
         </li>
         {% endif %}
     </ul>
@@ -287,11 +293,22 @@
         `;
     }
 
-    function endSession(sessionId) {
-        if (confirm('{% trans "Are you sure you want to end this parking session?" %}')) {
-            // TODO: Implement end session functionality
-            alert('{% trans "End session functionality will be implemented" %}');
-        }
+    function endSession(url) {
+        if (!confirm('{% trans "Are you sure you want to end this parking session?" %}')) return;
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        })
+            .then(async response => {
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || '{% trans "Could not end session." %}');
+                showToast(data.message || '{% trans "Session ended." %}');
+                setTimeout(() => location.reload(), 700);
+            })
+            .catch(error => showAlert('{% trans "Error" %}', error.message, 'error'));
     }
 
     // Auto-refresh every 30 seconds for active sessions

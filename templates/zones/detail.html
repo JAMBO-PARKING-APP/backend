@@ -210,6 +210,31 @@
             </div>
         </div>
 
+        <div class="card mb-4">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <h5 class="mb-0">{% trans "Zone Location" %}</h5>
+                {% if zone.latitude is not None and zone.longitude is not None %}
+                <a class="btn btn-sm btn-light border"
+                    href="https://www.google.com/maps/search/?api=1&amp;query={{ zone.latitude }},{{ zone.longitude }}"
+                    target="_blank" rel="noopener">
+                    <i class="bi bi-box-arrow-up-right me-1"></i>{% trans "Open Google Maps" %}
+                </a>
+                {% endif %}
+            </div>
+            <div class="card-body p-2">
+                <div id="zoneMap" class="google-zone-map zone-map-compact" role="application"
+                    aria-label="{% trans 'Map showing this parking zone' %}">
+                    <div class="zone-map-loading">
+                        <div class="text-center">
+                            <div class="skeleton mx-auto mb-3" style="width: 42px; height: 42px; border-radius: 50%;"></div>
+                            <div class="skeleton mx-auto mb-2" style="width: 170px; height: 13px;"></div>
+                            <div class="skeleton mx-auto" style="width: 120px; height: 11px;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
         <!-- Recent Violations -->
         <div class="card mb-4">
             <div class="card-header d-flex justify-content-between align-items-center">
@@ -253,15 +278,20 @@
         {% endif %}
     </div>
 </div>
+<span id="zone-map-config-error" class="visually-hidden">{% trans "Map configuration could not be loaded." %}</span>
+{{ zone_map_config|json_script:"zone-map-config" }}
 {% endblock %}
 
 {% block extra_js %}
+{% load static %}
+<script src="{% static 'js/google-zone-map.js' %}"></script>
 <script>
     const zoneId = "{{ zone.id }}";
+    const liveStatusUrl = "{% url 'zone-live-status-ajax' zone_id=zone.pk %}";
     let liveInterval;
 
     function updateLiveStatus() {
-        fetch(`/ajax/zones/${zoneId}/live-status/`)
+        fetch(liveStatusUrl)
             .then(response => response.json())
             .then(data => {
                 // Update stats

@@ -1,0 +1,347 @@
+from decimal import Decimal
+from uuid import uuid4
+
+from django.test import TestCase, override_settings
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.accounts.models import User, Vehicle, Wallet
+from apps.common.models import Country, set_current_country
+from apps.common.forms import UserAdminChangeForm, UserAdminCreateForm
+from apps.common.constants import TransactionStatus, UserRole, ViolationType
+from apps.enforcement.models import GuestParkingSession, OfficerLog, Violation
+from apps.notifications.models import ChatConversation, ChatMessage
+from apps.parking.models import Zone
+from apps.payments.models import PaymentMethod, Refund, Transaction, WalletTransaction
+
+
+@override_settings(CACHES={
+    'default': {
+        'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+    },
+}, LANGUAGE_CODE='en', LANGUAGES=(('en', 'English'),))
+class AdminWorkflowTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            phone='+256700000001',
+            password='test-password',
+            first_name='Dashboard',
+            last_name='Admin',
+            role=UserRole.ADMIN,
+        )
+        self.driver = User.objects.create_user(
+            phone='+256700000002',
+            password='test-password',
+            first_name='Parking',
+            last_name='Driver',
+            role=UserRole.DRIVER,
+        )
+        self.client.force_login(self.admin)
+
+    def make_zone(self, **overrides):
+        values = {
+            'name': 'Central Zone',
+            'hourly_rate': Decimal('10.00'),
+            'latitude': Decimal('0.313600'),
+            'longitude': Decimal('32.581100'),
+            'total_slots': 1,
+            'country': self.admin.country,
+        }
+        values.update(overrides)
+        return Zone.objects.create(**values)
+
+    def test_refund_request_is_pending_and_cannot_exceed_remaining_amount(self):
+        payment_method = PaymentMethod.objects.create(
+            user=self.driver,
+            card_last_four='4242',
+            card_brand='Visa',
+        )
+        transaction = Transaction.objects.create(
+            user=self.driver,
+            amount=Decimal('50.00'),
+            payment_method=payment_method,
+            idempotency_key=str(uuid4()),
+            status=TransactionStatus.COMPLETED,
+        )
+
+        response = self.client.post(reverse('refund-request'), {
+            'transaction_id': str(transaction.pk),
+            'amount': '30.00',
+            'reason': 'customer_request',
+        })
+
+        self.assertRedirects(response, reverse('refund-list'))
+        refund = Refund.objects.get(original_transaction=transaction)
+        self.assertEqual(refund.status, TransactionStatus.PENDING)
+        self.assertEqual(transaction.status, TransactionStatus.COMPLETED)
+
+        self.client.post(reverse('refund-request'), {
+            'transaction_id': str(transaction.pk),
+            'amount': '30.00',
+            'reason': 'customer_request',
+        })
+        self.assertEqual(Refund.objects.filter(original_transaction=transaction).count(), 1)
+
+    def test_wallet_fine_collection_requires_sufficient_balance(self):
+        zone = self.make_zone()
+        vehicle = Vehicle.objects.create(
+            user=self.driver,
+            license_plate='ABC123',
+        )
+        violation = Violation.objects.create(
+            vehicle=vehicle,
+            zone=zone,
+            officer=self.admin,
+            violation_type=ViolationType.NO_PAYMENT,
+            description='No active parking session.',
+            fine_amount=Decimal('25.00'),
+            latitude=zone.latitude,
+            longitude=zone.longitude,
+        )
+
+        response = self.client.post(
+            reverse('violation-mark-paid', kwargs={'pk': violation.pk})
+        )
+
+        violation.refresh_from_db()
+        self.driver.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse('violation-detail', kwargs={'pk': violation.pk}),
+        )
+        self.assertFalse(violation.is_paid)
+        self.assertEqual(self.driver.wallet_balance_legacy, Decimal('0.00'))
+        self.assertFalse(WalletTransaction.objects.filter(user=self.driver).exists())
+
+    def test_guest_session_end_keeps_payment_pending(self):
+        zone = self.make_zone()
+        slot = zone.slots.first()
+        guest_session = GuestParkingSession.objects.create(
+            license_plate='GUEST123',
+            driver_name='Guest Driver',
+            zone=zone,
+            parking_slot=slot,
+            officer=self.admin,
+            country=zone.country,
+            start_time=timezone.now() - timezone.timedelta(minutes=20),
+            planned_end_time=timezone.now() + timezone.timedelta(minutes=40),
+            estimated_cost=Decimal('10.00'),
+            payment_status='pending',
+            status='active',
+        )
+        self.assertTrue(GuestParkingSession.objects.filter(pk=guest_session.pk).exists())
+
+        response = self.client.post(
+            reverse('guest-session-end', kwargs={'pk': guest_session.pk})
+        )
+
+        guest_session.refresh_from_db()
+        self.assertRedirects(response, reverse('guest-session-list'))
+        self.assertEqual(guest_session.status, 'ended')
+        self.assertEqual(guest_session.payment_status, 'pending')
+        self.assertIsNotNone(guest_session.final_cost)
+
+    def test_support_reply_is_persisted_and_conversation_reopened(self):
+        conversation = ChatConversation.objects.create(
+            user=self.driver,
+            subject='Parking payment help',
+            status='resolved',
+        )
+
+        response = self.client.post(
+            reverse('chat-detail', kwargs={'pk': conversation.pk}),
+            {'content': 'We have reviewed the payment record.'},
+        )
+
+        conversation.refresh_from_db()
+        self.assertRedirects(
+            response,
+            reverse('chat-detail', kwargs={'pk': conversation.pk}),
+        )
+        self.assertEqual(conversation.status, 'in_progress')
+        self.assertEqual(
+            ChatMessage.objects.filter(
+                conversation=conversation,
+                sender=self.admin,
+                content='We have reviewed the payment record.',
+            ).count(),
+            1,
+        )
+
+
+@override_settings(
+    CACHES={'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}},
+    LANGUAGE_CODE='en',
+    LANGUAGES=(('en', 'English'),),
+)
+class UserAdminDashboardTests(TestCase):
+    def setUp(self):
+        self.admin = User.objects.create_user(
+            phone='+256700000011',
+            password='test-password',
+            first_name='Dashboard',
+            last_name='Admin',
+            role=UserRole.ADMIN,
+        )
+        self.driver = User.objects.create_user(
+            phone='+256700000012',
+            password='test-password',
+            first_name='Parking',
+            last_name='Driver',
+            role=UserRole.DRIVER,
+        )
+        self.client.force_login(self.admin)
+
+    def test_user_detail_displays_account_and_activity_summary(self):
+        Vehicle.objects.create(user=self.driver, license_plate='DETAIL123')
+        response = self.client.get(reverse('user-detail', kwargs={'pk': self.driver.pk}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, self.driver.full_name)
+        self.assertContains(response, 'DETAIL123')
+        self.assertContains(response, 'Parking sessions')
+        self.assertContains(response, 'Account controls')
+
+    def test_account_action_verifies_target_but_prevents_self_deactivation(self):
+        response = self.client.post(
+            reverse('user-account-action', kwargs={'pk': self.driver.pk}),
+            {'action': 'verify'},
+        )
+        self.driver.refresh_from_db()
+        self.assertRedirects(response, reverse('user-detail', kwargs={'pk': self.driver.pk}))
+        self.assertTrue(self.driver.is_verified)
+        self.assertTrue(OfficerLog.objects.filter(
+            officer=self.admin,
+            action='user_verify',
+            details__user_id=str(self.driver.pk),
+        ).exists())
+
+        response = self.client.post(
+            reverse('user-account-action', kwargs={'pk': self.admin.pk}),
+            {'action': 'deactivate'},
+        )
+        self.admin.refresh_from_db()
+        self.assertRedirects(response, reverse('user-detail', kwargs={'pk': self.admin.pk}))
+        self.assertTrue(self.admin.is_active)
+
+    def test_non_superuser_cannot_change_admin_account_status(self):
+        protected_admin = User.objects.create_user(
+            phone='+256700000014',
+            password='test-password',
+            first_name='Protected',
+            last_name='Admin',
+            role=UserRole.ADMIN,
+        )
+
+        response = self.client.post(
+            reverse('user-account-action', kwargs={'pk': protected_admin.pk}),
+            {'action': 'deactivate'},
+        )
+        self.assertEqual(response.status_code, 403)
+
+    def test_staff_wallet_topup_creates_balance_and_audit_ledger(self):
+        self.admin.is_staff = True
+        self.admin.save(update_fields=['is_staff', 'updated_at'])
+
+        response = self.client.post(
+            reverse('user-account-action', kwargs={'pk': self.driver.pk}),
+            {'action': 'topup'},
+        )
+
+        self.driver.refresh_from_db()
+        self.assertRedirects(response, reverse('user-detail', kwargs={'pk': self.driver.pk}))
+        self.assertEqual(self.driver.wallet_balance_legacy, Decimal('10000.00'))
+        self.assertTrue(WalletTransaction.objects.filter(
+            user=self.driver,
+            transaction_type='topup',
+            amount=Decimal('10000.00'),
+        ).exists())
+        self.assertTrue(OfficerLog.objects.filter(
+            officer=self.admin,
+            action='user_wallet_topup',
+            details__user_id=str(self.driver.pk),
+        ).exists())
+
+    def test_staff_wallet_topup_uses_target_country_outside_active_country_scope(self):
+        target_country = Country.objects.create(
+            name='Wallet Target',
+            iso_code='ZZ',
+            currency='UGX',
+            currency_symbol='UGX',
+            phone_code='+999',
+        )
+        active_country = Country.objects.create(
+            name='Wallet Context',
+            iso_code='YY',
+            currency='KES',
+            currency_symbol='KSh',
+            phone_code='+998',
+        )
+        self.driver.country = target_country
+        self.driver.save(update_fields=['country'])
+        set_current_country(active_country)
+        self.addCleanup(set_current_country, None)
+        self.admin.is_staff = True
+        self.admin.save(update_fields=['is_staff', 'updated_at'])
+
+        response = self.client.post(
+            reverse('user-account-action', kwargs={'pk': self.driver.pk}),
+            {'action': 'topup'},
+        )
+
+        self.assertRedirects(response, reverse('user-detail', kwargs={'pk': self.driver.pk}))
+        wallet = Wallet.all_objects.get(user=self.driver, country=target_country)
+        self.assertEqual(wallet.balance, Decimal('10000.00'))
+        ledger_entry = WalletTransaction.all_objects.get(
+            user=self.driver,
+            transaction_type='topup',
+            amount=Decimal('10000.00'),
+        )
+        self.assertEqual(ledger_entry.country, target_country)
+
+    def test_non_superuser_change_form_hides_privileged_django_permissions(self):
+        form = UserAdminChangeForm(instance=self.driver, requester=self.admin)
+
+        self.assertNotIn('is_staff', form.fields)
+        self.assertNotIn('is_superuser', form.fields)
+
+    def test_change_form_prevents_self_deactivation(self):
+        form = UserAdminChangeForm(data={
+            'phone': str(self.admin.phone),
+            'first_name': self.admin.first_name,
+            'last_name': self.admin.last_name,
+            'email': self.admin.email or '',
+            'address': self.admin.address,
+            'parking_profile': self.admin.parking_profile,
+            'parking_payment_method': self.admin.parking_payment_method,
+            'role': self.admin.role,
+            'is_active': '',
+            'is_verified': '',
+            'can_receive_chats': '',
+            'assigned_zones': [],
+            'app_version': '',
+            'device_model': '',
+            'device_os': '',
+            'last_login_device': '',
+            'deletion_requested_at': '',
+            'deletion_planned_at': '',
+        }, instance=self.admin, requester=self.admin)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn('is_active', form.errors)
+
+    def test_admin_user_creation_sets_password_with_django_hash(self):
+        form = UserAdminCreateForm(data={
+            'phone': '+256700000013',
+            'first_name': 'Created',
+            'last_name': 'Account',
+            'email': '',
+            'role': UserRole.DRIVER,
+            'is_active': 'on',
+            'password1': 'strong-test-password-123!',
+            'password2': 'strong-test-password-123!',
+        }, requester=self.admin)
+
+        self.assertTrue(form.is_valid(), form.errors)
+        created_user = form.save()
+        self.assertTrue(created_user.check_password('strong-test-password-123!'))

@@ -1,14 +1,19 @@
 from datetime import timedelta
 from uuid import uuid4
+from types import SimpleNamespace
+from unittest.mock import patch
 
-from django.test import SimpleTestCase
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
+from django.test import SimpleTestCase, TestCase
 from django.utils import timezone
 
-from apps.parking.models import Zone, ZoneType
+from apps.parking.models import ParkingCommand, Zone, ZoneType
 from apps.parking.serializers_v2 import (
     CreateReservationSerializer,
     ExtendParkingSerializer,
 )
+from apps.parking.services.idempotency import command_request, replay_command
 
 
 class ZoneReservationPolicyTests(SimpleTestCase):
@@ -80,3 +85,83 @@ class ParkingDurationValidationTests(SimpleTestCase):
         )
 
         self.assertTrue(serializer.is_valid(), serializer.errors)
+
+
+class ParkingCommandIdempotencyTests(SimpleTestCase):
+    def test_request_fingerprint_ignores_body_key_and_tracks_payload(self):
+        request = SimpleNamespace(
+            data={'idempotency_key': 'retry-1', 'session_id': 'session-1'},
+            headers={},
+        )
+        retry = SimpleNamespace(
+            data={'idempotency_key': 'retry-1', 'session_id': 'session-1'},
+            headers={},
+        )
+        changed = SimpleNamespace(
+            data={'idempotency_key': 'retry-1', 'session_id': 'session-2'},
+            headers={},
+        )
+
+        command = command_request(request, 'stop')
+        retry_command = command_request(retry, 'stop')
+        changed_command = command_request(changed, 'stop')
+
+        self.assertEqual(command, retry_command)
+        self.assertNotEqual(command[2], changed_command[2])
+
+    def test_replay_returns_stored_response_for_same_command(self):
+        command = ('retry-1', 'stop', 'request-fingerprint')
+        stored = SimpleNamespace(
+            action='stop',
+            request_fingerprint='request-fingerprint',
+            response_data={'session_id': 'session-1'},
+            response_status=200,
+        )
+        with patch(
+            'apps.parking.services.idempotency.ParkingCommand.objects.filter'
+        ) as filter_commands:
+            filter_commands.return_value.first.return_value = stored
+            response = replay_command(SimpleNamespace(id='user-1'), command)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, stored.response_data)
+
+    def test_replay_rejects_key_reuse_with_different_payload(self):
+        command = ('retry-1', 'stop', 'new-fingerprint')
+        stored = SimpleNamespace(
+            action='stop',
+            request_fingerprint='original-fingerprint',
+            response_data={},
+            response_status=200,
+        )
+        with patch(
+            'apps.parking.services.idempotency.ParkingCommand.objects.filter'
+        ) as filter_commands:
+            filter_commands.return_value.first.return_value = stored
+            response = replay_command(SimpleNamespace(id='user-1'), command)
+
+        self.assertEqual(response.status_code, 409)
+
+
+class ParkingCommandPersistenceTests(TestCase):
+    def test_idempotency_key_is_unique_for_each_user(self):
+        user = get_user_model().objects.create_user(
+            phone='+256700123456',
+            first_name='Test',
+            last_name='Driver',
+            password='test-password',
+        )
+        command = {
+            'user': user,
+            'idempotency_key': 'start-request-1',
+            'action': 'start',
+            'request_fingerprint': 'f' * 64,
+            'response_data': {'ok': True},
+        }
+        ParkingCommand.objects.create(**command)
+
+        with self.assertRaises(IntegrityError):
+            with transaction.atomic():
+                ParkingCommand.objects.create(**command)
+
+        self.assertEqual(ParkingCommand.objects.filter(user=user).count(), 1)

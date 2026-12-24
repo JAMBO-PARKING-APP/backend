@@ -14,36 +14,41 @@
                     <h5 class="mb-0">{% trans "Global Settings" %}</h5>
                 </div>
                 <div class="card-body">
-                    <form>
-                        <div class="row mb-3">
-                            <div class="col-md-6">
-                                <label class="form-label">{% trans "System Name" %}</label>
-                                <input type="text" class="form-control" value="{{ config.system_name }}">
+                    <form method="post" novalidate>
+                        {% csrf_token %}
+                        {% if form.non_field_errors %}
+                        <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+                        {% endif %}
+                        <div class="row g-3">
+                            {% for field in form %}
+                            <div class="{% if field.name == 'force_update' %}col-12{% else %}col-md-6{% endif %}">
+                                {% if field.field.widget.input_type == 'checkbox' %}
+                                <div class="form-check form-switch mt-4">
+                                    {{ field }}
+                                    <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                </div>
+                                {% else %}
+                                <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+                                {{ field }}
+                                {% endif %}
+                                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                                {% for error in field.errors %}<div class="invalid-feedback d-block">{{ error }}</div>{% endfor %}
                             </div>
-                            <div class="col-md-6">
-                                <label class="form-label">{% trans "Default Currency" %}</label>
-                                <select class="form-select">
-                                    <option {% if config.currency == 'USD' %}selected{% endif %}>USD</option>
-                                    <option {% if config.currency == 'UGX' %}selected{% endif %}>UGX</option>
-                                    <option {% if config.currency == 'KES' %}selected{% endif %}>KES</option>
-                                </select>
-                            </div>
+                            {% endfor %}
                         </div>
-                        <div class="mb-4">
-                            <div class="form-check form-switch">
-                                <input class="form-check-input" type="checkbox" checked>
-                                <label class="form-check-label">{% trans "Enable Maintenance Mode" %}</label>
-                            </div>
+                        <div class="mt-4">
+                            <button type="submit" class="btn btn-primary">{% trans "Save Configuration" %}</button>
                         </div>
-                        <button type="submit" class="btn btn-primary" disabled>{% trans "Save Changes (Read Only)"
-                            %}</button>
                     </form>
                 </div>
             </div>
 
             <div class="card">
-                <div class="card-header">
+                <div class="card-header d-flex justify-content-between align-items-center">
                     <h5 class="mb-0">{% trans "Payment Gateways" %}</h5>
+                    <a class="btn btn-sm btn-outline-primary" href="{% url 'admin:payments_paymentgatewayconfig_changelist' %}">
+                        <i class="bi bi-sliders me-1"></i>{% trans "Manage Gateways" %}
+                    </a>
                 </div>
                 <div class="card-body p-0">
                     <div class="table-responsive">
@@ -54,6 +59,7 @@
                                     <th>{% trans "Status" %}</th>
                                     <th>{% trans "Environment" %}</th>
                                     <th>{% trans "Priority" %}</th>
+                                    <th>{% trans "Configuration" %}</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -75,7 +81,16 @@
                                         {% endif %}
                                     </td>
                                     <td>{{ gateway.priority }}</td>
+                                    <td>
+                                        {% if gateway.credentials %}
+                                        <span class="badge bg-success-soft">{% trans "Credentials present" %}</span>
+                                        {% else %}
+                                        <span class="badge bg-danger-soft">{% trans "Credentials missing" %}</span>
+                                        {% endif %}
+                                    </td>
                                 </tr>
+                                {% empty %}
+                                <tr><td colspan="5" class="text-center py-4 text-muted">{% trans "No payment gateways configured for this region." %}</td></tr>
                                 {% endfor %}
                             </tbody>
                         </table>
@@ -87,10 +102,9 @@
         <div class="col-lg-4">
             <div class="card bg-primary text-white text-center p-4 h-100">
                 <div class="card-body d-flex flex-column justify-content-center">
-                    <i class="bi bi-shield-lock display-1 mb-4"></i>
-                    <h3>{% trans "Enterprise Security" %}</h3>
-                    <p class="opacity-75">{% trans "All configuration changes are logged and require dual-factor
-                        authentication for production environments." %}</p>
+                    <i class="bi bi-globe2 display-1 mb-4"></i>
+                    <h3>{% trans "Regional Configuration" %}</h3>
+                    <p class="opacity-75">{% trans "Settings apply to the selected region. Payment gateway credentials are managed separately in the gateway administration screen." %}</p>
                 </div>
             </div>
         </div>

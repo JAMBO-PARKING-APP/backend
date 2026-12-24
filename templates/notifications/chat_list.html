@@ -9,8 +9,18 @@
 <div class="container-fluid">
     <div class="card">
         <div class="card-header d-flex justify-content-between align-items-center">
-            <h5 class="mb-0">{% trans "Active Conversations" %}</h5>
-            <span class="badge bg-primary">{{ conversations.count }} {% trans "Total" %}</span>
+            <h5 class="mb-0">{% trans "Support Inbox" %}</h5>
+            <form method="get" class="d-flex gap-2">
+                <input name="search" class="form-control form-control-sm" value="{{ request.GET.search }}" placeholder="{% trans 'Search user or subject' %}">
+                <select name="status" class="form-select form-select-sm">
+                    <option value="">{% trans "All statuses" %}</option>
+                    <option value="open" {% if request.GET.status == 'open' %}selected{% endif %}>{% trans "Open" %}</option>
+                    <option value="in_progress" {% if request.GET.status == 'in_progress' %}selected{% endif %}>{% trans "In progress" %}</option>
+                    <option value="resolved" {% if request.GET.status == 'resolved' %}selected{% endif %}>{% trans "Resolved" %}</option>
+                    <option value="closed" {% if request.GET.status == 'closed' %}selected{% endif %}>{% trans "Closed" %}</option>
+                </select>
+                <button class="btn btn-sm btn-primary" type="submit">{% trans "Filter" %}</button>
+            </form>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -42,11 +52,13 @@
                             <td>{{ chat.assigned_agent|default:"Unassigned" }}</td>
                             <td>{{ chat.updated_at|timesince }} {% trans "ago" %}</td>
                             <td>
-                                <a href="#" class="btn btn-sm btn-primary">
+                                <a href="{% url 'chat-detail' pk=chat.pk %}" class="btn btn-sm btn-primary">
                                     <i class="bi bi-chat-text me-1"></i>{% trans "Open" %}
                                 </a>
                             </td>
                         </tr>
+                        {% empty %}
+                        <tr><td colspan="6" class="text-center py-5 text-muted">{% trans "No conversations match this filter." %}</td></tr>
                         {% endfor %}
                     </tbody>
                 </table>

@@ -1,0 +1,66 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Transaction Details" %}{% endblock %}
+{% block page_title %}{% trans "Transaction Details" %}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'payment-list' %}">{% trans "Transactions" %}</a>{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <div><h2 class="h5 fw-bold mb-1">{{ transaction.id }}</h2><div class="small text-muted">{{ transaction.created_at|date:"M d, Y H:i" }}</div></div>
+                <span class="badge {% if transaction.status == 'completed' %}bg-success{% elif transaction.status == 'failed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ transaction.get_status_display }}</span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">{% trans "Customer" %}</dt><dd class="col-sm-8">{{ transaction.user.full_name }} · {{ transaction.user.phone }}</dd>
+                    <dt class="col-sm-4">{% trans "Amount" %}</dt><dd class="col-sm-8 fw-bold">{{ currency_symbol }}{{ transaction.amount|floatformat:2 }}</dd>
+                    <dt class="col-sm-4">{% trans "Payment rail" %}</dt><dd class="col-sm-8">{% if transaction.payment_method %}{{ transaction.payment_method.get_gateway_display }} · {{ transaction.payment_method.card_brand|title }}{% if transaction.payment_method.card_last_four %} ****{{ transaction.payment_method.card_last_four }}{% endif %}{% else %}{% trans "Not available" %}{% endif %}</dd>
+                    {% if transaction.stripe_payment_intent_id %}
+                    <dt class="col-sm-4">{% trans "Payment processor reference" %}</dt><dd class="col-sm-8"><code>{{ transaction.stripe_payment_intent_id }}</code></dd>
+                    {% elif transaction.pesapal_order_tracking_id %}
+                    <dt class="col-sm-4">{% trans "Payment processor reference" %}</dt><dd class="col-sm-8"><code>{{ transaction.pesapal_order_tracking_id }}</code></dd>
+                    {% endif %}
+                    {% if transaction.parking_session %}
+                    <dt class="col-sm-4">{% trans "Parking session" %}</dt><dd class="col-sm-8"><a href="{% url 'session-detail' pk=transaction.parking_session_id %}">{% if transaction.parking_session.vehicle %}{{ transaction.parking_session.vehicle.license_plate }}{% else %}{{ transaction.parking_session.guest_license_plate }}{% endif %} · {{ transaction.parking_session.zone.name }}</a></dd>
+                    {% elif transaction.reservation %}
+                    <dt class="col-sm-4">{% trans "Reservation" %}</dt><dd class="col-sm-8">{{ transaction.reservation.vehicle.license_plate }} · {{ transaction.reservation.zone.name }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">{% trans "Refund history" %}</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light"><tr><th class="ps-3">{% trans "Date" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Reason" %}</th><th class="pe-3">{% trans "Status" %}</th></tr></thead>
+                    <tbody>
+                        {% for refund in transaction.refunds.all %}
+                        <tr><td class="ps-3">{{ refund.created_at|date:"M d, Y H:i" }}</td><td>{{ currency_symbol }}{{ refund.amount|floatformat:2 }}</td><td>{{ refund.reason }}</td><td class="pe-3">{{ refund.get_status_display }}</td></tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center py-4 text-muted">{% trans "No refund requests for this transaction." %}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+    <div class="col-xl-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h6 fw-bold">{% trans "Documents" %}</h2>
+                {% if invoice %}
+                <a class="btn btn-outline-primary w-100" href="{% url 'admin-invoice-download' transaction_id=transaction.pk %}"><i class="bi bi-receipt me-2"></i>{% trans "Download Invoice" %}</a>
+                {% else %}
+                <div class="small text-muted">{% trans "No invoice has been generated for this transaction." %}</div>
+                {% endif %}
+                <a class="btn btn-light border w-100 mt-3" href="{% url 'payment-list' %}">{% trans "Back to transactions" %}</a>
+            </div>
+        </div>
+        <div class="alert alert-info mt-4 small">{% trans "Refund requests remain pending until the external payment provider confirms settlement." %}</div>
+    </div>
+</div>
+{% endblock %}

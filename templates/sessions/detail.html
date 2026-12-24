@@ -1,0 +1,109 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Session Details" %}{% endblock %}
+{% block page_title %}{% trans "Parking Session Details" %}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'session-list' %}">{% trans "Sessions" %}</a>{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">{% if session.vehicle %}{{ session.vehicle.license_plate }}{% else %}{{ session.guest_license_plate }}{% endif %}</h2>
+                    <div class="small text-muted">{{ session.zone.name }} · {{ session.start_time|date:"M d, Y H:i" }}</div>
+                </div>
+                <span class="badge {% if session.status == 'active' %}bg-success{% elif session.status == 'completed' %}bg-primary{% else %}bg-secondary{% endif %}">{{ session.get_status_display }}</span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">{% trans "Driver" %}</dt>
+                    <dd class="col-sm-8">{% if session.vehicle %}{{ session.vehicle.user.full_name }} · {{ session.vehicle.user.phone }}{% else %}{% trans "Guest session" %}{% endif %}</dd>
+                    <dt class="col-sm-4">{% trans "Parking zone" %}</dt>
+                    <dd class="col-sm-8">{{ session.zone.name }}{% if session.parking_slot %} · {{ session.parking_slot.slot_code }}{% endif %}</dd>
+                    <dt class="col-sm-4">{% trans "Planned end" %}</dt>
+                    <dd class="col-sm-8">{{ session.planned_end_time|date:"M d, Y H:i" }}</dd>
+                    <dt class="col-sm-4">{% trans "Actual end" %}</dt>
+                    <dd class="col-sm-8">{{ session.actual_end_time|date:"M d, Y H:i"|default:"-" }}</dd>
+                    <dt class="col-sm-4">{% trans "Duration" %}</dt>
+                    <dd class="col-sm-8">{{ session.duration_minutes }} {% trans "minutes" %}</dd>
+                    <dt class="col-sm-4">{% trans "Profile" %}</dt>
+                    <dd class="col-sm-8">{{ session.get_profile_type_display }}</dd>
+                    <dt class="col-sm-4">{% trans "Estimated cost" %}</dt>
+                    <dd class="col-sm-8">{{ currency_symbol }}{{ session.estimated_cost|floatformat:2 }}</dd>
+                    <dt class="col-sm-4">{% trans "Final cost" %}</dt>
+                    <dd class="col-sm-8">{{ currency_symbol }}{{ session.final_cost|default:"-" }}</dd>
+                    {% if session.user_note %}
+                    <dt class="col-sm-4">{% trans "Note" %}</dt><dd class="col-sm-8">{{ session.user_note|linebreaksbr }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">{% trans "Related transactions" %}</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover mb-0">
+                    <thead class="table-light"><tr><th class="ps-3">{% trans "Transaction" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Status" %}</th><th class="pe-3">{% trans "Date" %}</th></tr></thead>
+                    <tbody>
+                        {% for transaction in session.transactions.all %}
+                        <tr><td class="ps-3"><code>{{ transaction.pk|truncatechars:14 }}</code></td><td>{{ currency_symbol }}{{ transaction.amount|floatformat:2 }}</td><td>{{ transaction.get_status_display }}</td><td class="pe-3">{{ transaction.created_at|date:"M d, H:i" }}</td></tr>
+                        {% empty %}
+                        <tr><td colspan="4" class="text-center py-4 text-muted">{% trans "No payment transactions are linked to this session." %}</td></tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h6 fw-bold">{% trans "Session actions" %}</h2>
+                {% if session.status == 'active' and session.vehicle %}
+                <button class="btn btn-outline-danger w-100" data-url="{% url 'terminate-session-ajax' session_id=session.pk %}" onclick="endParkingSession(this.dataset.url)">
+                    <i class="bi bi-stop-circle me-2"></i>{% trans "End session" %}
+                </button>
+                {% elif session.status == 'active' %}
+                <a class="btn btn-primary w-100" href="{% url 'guest-session-list' %}">{% trans "Manage as guest session" %}</a>
+                {% else %}
+                <p class="text-muted small mb-0">{% trans "This session is no longer active." %}</p>
+                {% endif %}
+                <a class="btn btn-light border w-100 mt-3" href="{% url 'session-list' %}">{% trans "Back to sessions" %}</a>
+            </div>
+        </div>
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">{% trans "Related violations" %}</h2></div>
+            <div class="list-group list-group-flush">
+                {% for violation in session.violations.all %}
+                <a class="list-group-item list-group-item-action" href="{% url 'violation-detail' pk=violation.pk %}">{{ violation.get_violation_type_display }} · {{ currency_symbol }}{{ violation.fine_amount }}</a>
+                {% empty %}
+                <div class="list-group-item text-muted small">{% trans "No violations linked to this session." %}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    function endParkingSession(url) {
+        if (!confirm('{% trans "End this active parking session?" %}')) return;
+        fetch(url, {
+            method: 'POST',
+            headers: {
+                'X-CSRFToken': '{{ csrf_token }}',
+                'X-Requested-With': 'XMLHttpRequest'
+            }
+        }).then(async response => {
+            const result = await response.json();
+            if (!response.ok) throw new Error(result.error || '{% trans "Unable to end session." %}');
+            showToast(result.message || '{% trans "Session ended." %}');
+            setTimeout(() => location.reload(), 700);
+        }).catch(error => showAlert('{% trans "Error" %}', error.message, 'error'));
+    }
+</script>
+{% endblock %}

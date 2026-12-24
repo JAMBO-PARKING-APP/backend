@@ -1,0 +1,81 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Violation Details" %}{% endblock %}
+{% block page_title %}{% trans "Violation Details" %}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'violation-list' %}">{% trans "Enforcement" %}</a>{% endblock %}
+
+{% block content %}
+<div class="row g-4">
+    <div class="col-xl-8">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">{{ violation.get_violation_type_display }}</h2>
+                    <span class="text-muted small">{{ violation.created_at|date:"M d, Y H:i" }}</span>
+                </div>
+                <span class="badge {% if violation.is_paid %}bg-success{% else %}bg-warning text-dark{% endif %}">
+                    {% if violation.is_paid %}{% trans "Paid" %}{% else %}{% trans "Unpaid" %}{% endif %}
+                </span>
+            </div>
+            <div class="card-body">
+                <dl class="row mb-0">
+                    <dt class="col-sm-4">{% trans "Vehicle" %}</dt>
+                    <dd class="col-sm-8">{{ violation.vehicle.license_plate }} · {{ violation.vehicle.user.full_name }}</dd>
+                    <dt class="col-sm-4">{% trans "Zone" %}</dt>
+                    <dd class="col-sm-8">{{ violation.zone.name }}</dd>
+                    <dt class="col-sm-4">{% trans "Officer" %}</dt>
+                    <dd class="col-sm-8">{{ violation.officer.full_name|default:"—" }}</dd>
+                    <dt class="col-sm-4">{% trans "Fine amount" %}</dt>
+                    <dd class="col-sm-8 fw-bold">{{ currency_symbol }}{{ violation.fine_amount }}</dd>
+                    <dt class="col-sm-4">{% trans "Description" %}</dt>
+                    <dd class="col-sm-8">{{ violation.description|default:"—"|linebreaksbr }}</dd>
+                    <dt class="col-sm-4">{% trans "Recorded location" %}</dt>
+                    <dd class="col-sm-8">{{ violation.latitude }}, {{ violation.longitude }}</dd>
+                    {% if violation.paid_at %}
+                    <dt class="col-sm-4">{% trans "Paid at" %}</dt>
+                    <dd class="col-sm-8">{{ violation.paid_at|date:"M d, Y H:i" }}</dd>
+                    {% endif %}
+                </dl>
+            </div>
+        </div>
+
+        <div class="card border-0 shadow-sm mt-4">
+            <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">{% trans "Evidence" %}</h2></div>
+            <div class="card-body">
+                <div class="row g-3">
+                    {% for item in violation.evidence.all %}
+                    <div class="col-md-6">
+                        <a href="{{ item.image.url }}" target="_blank" rel="noopener">
+                            <img src="{{ item.image.url }}" alt="{% trans 'Violation evidence' %}" class="img-fluid rounded border">
+                        </a>
+                        {% if item.description %}<div class="small text-muted mt-2">{{ item.description }}</div>{% endif %}
+                    </div>
+                    {% empty %}
+                    <p class="text-muted mb-0">{% trans "No evidence was attached." %}</p>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-4">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h6 fw-bold">{% trans "Collection" %}</h2>
+                {% if violation.is_paid %}
+                <p class="text-muted small">{% trans "This fine has been paid." %}</p>
+                {% else %}
+                <p class="text-muted small">{% trans "Collect from the driver’s in-app wallet only when authorized. External payment settlement must be confirmed through the payment provider before recording it." %}</p>
+                <form method="post" action="{% url 'violation-mark-paid' pk=violation.pk %}" onsubmit="return confirm('{% trans 'Collect this fine from the driver’s wallet?' %}');">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-success w-100"><i class="bi bi-wallet2 me-2"></i>{% trans "Collect from Wallet" %}</button>
+                </form>
+                {% endif %}
+                <a href="{% url 'violation-list' %}" class="btn btn-light border w-100 mt-3">{% trans "Back to Violations" %}</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+

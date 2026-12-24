@@ -11,10 +11,10 @@
         <p class="text-muted mb-0">{% trans "Monitor and manage parking violations" %}</p>
     </div>
     <div class="btn-group">
-        <button class="btn btn-warning" onclick="showIssueViolationModal()">
+        <a class="btn btn-warning" href="{% url 'violation-create' %}">
             <i class="bi bi-exclamation-triangle me-2"></i>
             {% trans "Issue Violation" %}
-        </button>
+        </a>
     </div>
 </div>
 
@@ -26,7 +26,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Unpaid Violations" %}</h6>
-                        <h4 class="mb-0">{{ violations|length }}</h4>
+                        <h4 class="mb-0">{{ unpaid_violations }}</h4>
                     </div>
                     <i class="bi bi-exclamation-triangle display-6 text-white-50"></i>
                 </div>
@@ -39,7 +39,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Paid Today" %}</h6>
-                        <h4 class="mb-0">--</h4>
+                        <h4 class="mb-0">{{ paid_today }}</h4>
                     </div>
                     <i class="bi bi-check-circle display-6 text-white-50"></i>
                 </div>
@@ -52,7 +52,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "This Month" %}</h6>
-                        <h4 class="mb-0">--</h4>
+                        <h4 class="mb-0">{{ this_month }}</h4>
                     </div>
                     <i class="bi bi-calendar-month display-6 text-white-50"></i>
                 </div>
@@ -65,7 +65,7 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Total Revenue" %}</h6>
-                        <h4 class="mb-0">$--</h4>
+                        <h4 class="mb-0">{{ currency_symbol }}{{ total_revenue|floatformat:2 }}</h4>
                     </div>
                     <i class="bi bi-currency-dollar display-6 text-white-50"></i>
                 </div>
@@ -79,13 +79,17 @@
     <div class="card-header">
         <div class="d-flex justify-content-between align-items-center">
             <h6 class="card-title mb-0">{% trans "All Violations" %}</h6>
-            <div class="btn-group btn-group-sm">
-                <button class="btn btn-outline-secondary active" onclick="filterViolations('all')">{% trans "All"
-                    %}</button>
-                <button class="btn btn-outline-secondary" onclick="filterViolations('unpaid')">{% trans "Unpaid"
-                    %}</button>
-                <button class="btn btn-outline-secondary" onclick="filterViolations('paid')">{% trans "Paid" %}</button>
-            </div>
+            <form method="get" class="d-flex gap-2">
+                <input class="form-control form-control-sm" name="search" value="{{ request.GET.search }}"
+                    placeholder="{% trans 'Search plate, user or zone' %}">
+                <select class="form-select form-select-sm" name="status" onchange="this.form.submit()">
+                    <option value="">{% trans "All statuses" %}</option>
+                    <option value="unpaid" {% if request.GET.status == 'unpaid' %}selected{% endif %}>{% trans "Unpaid" %}</option>
+                    <option value="paid" {% if request.GET.status == 'paid' %}selected{% endif %}>{% trans "Paid" %}</option>
+                </select>
+                <button class="btn btn-sm btn-outline-primary" type="submit" aria-label="{% trans 'Search' %}"><i class="bi bi-search"></i></button>
+                <a class="btn btn-sm btn-outline-secondary" href="{% url 'violation-list' %}">{% trans "Reset" %}</a>
+            </form>
         </div>
     </div>
     <div class="card-body p-0">
@@ -130,14 +134,14 @@
                         </td>
                         <td>
                             <div>
-                                <strong>{{ violation.officer.full_name }}</strong>
+                                <strong>{{ violation.officer.full_name|default:"—" }}</strong>
                                 <br>
-                                <small class="text-muted">{{ violation.officer.get_role_display }}</small>
+                                {% if violation.officer %}<small class="text-muted">{{ violation.officer.get_role_display }}</small>{% endif %}
                             </div>
                         </td>
                         <td>
                             <div class="fw-bold text-danger">
-                                ${{ violation.fine_amount }}
+                                {{ currency_symbol }}{{ violation.fine_amount }}
                             </div>
                         </td>
                         <td>
@@ -161,22 +165,21 @@
                             </div>
                         </td>
                         <td>
-                            <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-info"
-                                    onclick="viewViolationDetails('{{ violation.pk }}')"
-                                    title="{% trans 'View Details' %}">
-                                    <i class="bi bi-eye"></i>
+                            <div class="dropdown">
+                                <button class="row-action-trigger" type="button" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="{% trans 'Actions for violation' %}">
+                                    <i class="bi bi-three-dots-vertical"></i>
                                 </button>
-                                {% if not violation.is_paid %}
-                                <button class="btn btn-outline-success" onclick="markAsPaid('{{ violation.pk }}')"
-                                    title="{% trans 'Mark as Paid' %}">
-                                    <i class="bi bi-check-circle"></i>
-                                </button>
-                                {% endif %}
-                                <button class="btn btn-outline-secondary" onclick="viewEvidence('{{ violation.pk }}')"
-                                    title="{% trans 'View Evidence' %}">
-                                    <i class="bi bi-camera"></i>
-                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end row-action-menu">
+                                    <li><a class="dropdown-item" href="{% url 'violation-detail' pk=violation.pk %}">
+                                        <i class="bi bi-eye"></i>{% trans "View details and evidence" %}
+                                    </a></li>
+                                    {% if not violation.is_paid %}
+                                    <li><a class="dropdown-item" href="{% url 'violation-detail' pk=violation.pk %}">
+                                        <i class="bi bi-wallet2"></i>{% trans "Review payment" %}
+                                    </a></li>
+                                    {% endif %}
+                                </ul>
                             </div>
                         </td>
                     </tr>
@@ -202,7 +205,7 @@
     <ul class="pagination justify-content-center">
         {% if page_obj.has_previous %}
         <li class="page-item">
-            <a class="page-link" href="?page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
+            <a class="page-link" href="?{{ request.GET.urlencode }}&page={{ page_obj.previous_page_number }}">{% trans "Previous" %}</a>
         </li>
         {% endif %}
 
@@ -212,7 +215,7 @@
 
         {% if page_obj.has_next %}
         <li class="page-item">
-            <a class="page-link" href="?page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
+            <a class="page-link" href="?{{ request.GET.urlencode }}&page={{ page_obj.next_page_number }}">{% trans "Next" %}</a>
         </li>
         {% endif %}
     </ul>

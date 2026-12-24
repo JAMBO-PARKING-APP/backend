@@ -20,12 +20,10 @@
                 <p class="text-muted mb-0">{% trans "Comprehensive revenue analytics and financial performance insights." %}</p>
             </div>
             <div>
-                <button class="btn btn-outline-secondary btn-sm me-2">
+                <a class="btn btn-outline-secondary btn-sm me-2" href="?{{ request.GET.urlencode }}{% if request.GET %}&amp;{% endif %}format=csv">
                     <i class="bi bi-download me-2"></i>{% trans "Export CSV" %}
-                </button>
-                <button class="btn btn-outline-secondary btn-sm">
-                    <i class="bi bi-printer me-2"></i>{% trans "Print Report" %}
-                </button>
+                </a>
+                <button class="btn btn-outline-secondary btn-sm" onclick="window.print()"><i class="bi bi-printer me-2"></i>{% trans "Print Report" %}</button>
             </div>
         </div>
 
@@ -45,9 +43,9 @@
                         <label class="form-label text-muted small fw-bold text-uppercase">{% trans "Zone" %}</label>
                         <select name="zone" class="form-select">
                             <option value="">{% trans "All Zones" %}</option>
-                            <option value="downtown">Downtown</option>
-                            <option value="uptown">Uptown</option>
-                            <option value="airport">Airport</option>
+                            {% for zone in zones %}
+                            <option value="{{ zone.id }}" {% if selected_zone.id == zone.id %}selected{% endif %}>{{ zone.name }}</option>
+                            {% endfor %}
                         </select>
                     </div>
                     <div class="col-md-3">
@@ -70,13 +68,13 @@
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <div>
                         <p class="text-muted small fw-bold text-uppercase mb-1">{% trans "Total Revenue" %}</p>
-                        <h3 class="fw-bold mb-0 text-dark">${{ total_revenue|default:"0"|intcomma }}</h3>
+                        <h3 class="fw-bold mb-0 text-dark">{{ currency_symbol }}{{ total_revenue|default:"0"|intcomma }}</h3>
                     </div>
                     <div class="badge bg-primary-soft text-primary fs-6">
                         <i class="bi bi-cash-coin"></i>
                     </div>
                 </div>
-                <small class="text-success fw-bold"><i class="bi bi-arrow-up"></i> +14.5% vs {{last_period}}</small>
+                <small class="text-muted">{% trans "For selected date range" %}</small>
             </div>
         </div>
     </div>
@@ -88,13 +86,13 @@
                 <div class="d-flex justify-content-between align-items-start mb-2">
                     <div>
                         <p class="text-muted small fw-bold text-uppercase mb-1">{% trans "Avg Revenue/Session" %}</p>
-                        <h3 class="fw-bold mb-0 text-dark">${{ avg_revenue_per_session|default:"0"|intcomma }}</h3>
+                        <h3 class="fw-bold mb-0 text-dark">{{ currency_symbol }}{{ avg_revenue_per_session|default:"0"|intcomma }}</h3>
                     </div>
                     <div class="badge bg-info-soft text-info fs-6">
                         <i class="bi bi-graph-up"></i>
                     </div>
                 </div>
-                <small class="text-success fw-bold"><i class="bi bi-arrow-up"></i> +8.3% improvement</small>
+                <small class="text-muted">{% trans "Average transaction revenue per completed session" %}</small>
             </div>
         </div>
     </div>
@@ -112,7 +110,7 @@
                         <i class="bi bi-car-front"></i>
                     </div>
                 </div>
-                <small class="text-success fw-bold"><i class="bi bi-arrow-up"></i> +22.1% from last month</small>
+                <small class="text-muted">{% trans "Completed in selected date range" %}</small>
             </div>
         </div>
     </div>
@@ -130,7 +128,7 @@
                         <i class="bi bi-exclamation-triangle"></i>
                     </div>
                 </div>
-                <small class="text-danger fw-bold"><i class="bi bi-arrow-down"></i> -5.2% fewer violations</small>
+                <small class="text-muted">{% trans "Recorded in selected date range" %}</small>
             </div>
         </div>
     </div>
@@ -179,7 +177,7 @@
                                     <span class="badge bg-light text-dark small me-2">{{ forloop.counter }}</span>
                                     {{ zone.zone__name|default:"Zone" }}
                                 </td>
-                                <td class="text-end fw-bold py-3">${{ zone.zone_rev|default:"0"|intcomma }}</td>
+                                <td class="text-end fw-bold py-3">{{ currency_symbol }}{{ zone.zone_rev|default:"0"|intcomma }}</td>
                                 <td class="text-end py-3">
                                     <span class="badge bg-success-soft text-success small">{{ zone.percentage|default:"0" }}%</span>
                                 </td>
@@ -247,7 +245,7 @@
                                 <th class="text-end">{% trans "Revenue" %}</th>
                                 <th class="text-end">{% trans "Avg/Session" %}</th>
                                 <th class="text-end">{% trans "Violations" %}</th>
-                                <th class="text-center">{% trans "Occupancy %" %}</th>
+                                <th class="text-center">{% trans "Revenue share" %}</th>
                             </tr>
                         </thead>
                         <tbody>
@@ -255,14 +253,14 @@
                             <tr>
                                 <td class="fw-medium py-3">{{ day.date|date:"M d, Y" }}</td>
                                 <td class="text-end py-3">{{ day.sessions|intcomma }}</td>
-                                <td class="text-end fw-bold py-3">${{ day.revenue|intcomma }}</td>
-                                <td class="text-end py-3">${{ day.avg_revenue|intcomma }}</td>
+                                <td class="text-end fw-bold py-3">{{ currency_symbol }}{{ day.revenue|intcomma }}</td>
+                                <td class="text-end py-3">{{ currency_symbol }}{{ day.avg_revenue|intcomma }}</td>
                                 <td class="text-end py-3">
                                     <span class="badge bg-danger-soft text-danger small">{{ day.violations }}</span>
                                 </td>
                                 <td class="text-center py-3">
                                     <div class="progress" style="height: 20px; width: 100%;">
-                                        <div class="progress-bar bg-primary" style="width: {{ day.occupancy }}%"></div>
+                                        <div class="progress-bar bg-primary" style="width: {{ day.share }}%"></div>
                                     </div>
                                 </td>
                             </tr>
@@ -288,6 +286,9 @@
         const revenueLabels = {{ chart_labels|default:"[]"|safe }};
         const revenueData = {{ chart_revenue|default:"[]"|safe }};
         const sessionData = {{ chart_sessions|default:"[]"|safe }};
+        const paymentMethodData = {{ payment_method_data|default:"{}"|safe }};
+        const sessionDistributionData = {{ session_distribution_data|default:"{}"|safe }};
+        const chartPalette = ['#1ABB9C', '#066FD1', '#2FB344', '#F59F00', '#D63939', '#4263EB'];
 
         new Chart(ctx, {
             type: 'line',
@@ -295,27 +296,27 @@
                 labels: revenueLabels,
                 datasets: [
                     {
-                        label: '{% trans "Revenue ($)" %}',
+                        label: '{% trans "Revenue" %} ({{ currency_symbol }})',
                         data: revenueData,
-                        borderColor: 'var(--mantis-primary)',
-                        backgroundColor: 'rgba(24, 144, 255, 0.1)',
+                        borderColor: '#1ABB9C',
+                        backgroundColor: 'rgba(26, 187, 156, 0.1)',
                         fill: true,
                         tension: 0.4,
                         borderWidth: 2.5,
                         pointRadius: 4,
-                        pointBackgroundColor: 'var(--mantis-primary)',
+                        pointBackgroundColor: '#1ABB9C',
                         yAxisID: 'y'
                     },
                     {
                         label: '{% trans "Sessions" %}',
                         data: sessionData,
-                        borderColor: 'var(--mantis-success)',
+                        borderColor: '#066FD1',
                         backgroundColor: 'transparent',
                         borderDash: [5, 5],
                         tension: 0.4,
                         borderWidth: 2,
                         pointRadius: 3,
-                        pointBackgroundColor: 'var(--mantis-success)',
+                        pointBackgroundColor: '#066FD1',
                         yAxisID: 'y1'
                     }
                 ]
@@ -345,13 +346,13 @@
                     y: {
                         beginAtZero: true,
                         position: 'left',
-                        title: { display: true, text: 'Revenue ($)', font: { weight: 'bold' } },
+                        title: { display: true, text: '{% trans "Revenue" %} ({{ currency_symbol }})', font: { weight: 'bold' } },
                         grid: { color: 'rgba(0,0,0,0.05)' }
                     },
                     y1: {
                         position: 'right',
                         beginAtZero: true,
-                        title: { display: true, text: 'Sessions', font: { weight: 'bold' } },
+                        title: { display: true, text: '{% trans "Sessions" %}', font: { weight: 'bold' } },
                         grid: { drawOnChartArea: false }
                     }
                 }
@@ -363,7 +364,13 @@
         if (paymentCtx && '{{ payment_method_data|default:""|safe }}') {
             new Chart(paymentCtx, {
                 type: 'doughnut',
-                data: {{ payment_method_data|default:"{}"|safe }},
+                data: {
+                    ...paymentMethodData,
+                    datasets: (paymentMethodData.datasets || []).map((dataset) => ({
+                        ...dataset,
+                        backgroundColor: chartPalette
+                    }))
+                },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,
@@ -389,7 +396,13 @@
         if (sessionCtx && '{{ session_distribution_data|default:""|safe }}') {
             new Chart(sessionCtx, {
                 type: 'bar',
-                data: {{ session_distribution_data|default:"{}"|safe }},
+                data: {
+                    ...sessionDistributionData,
+                    datasets: (sessionDistributionData.datasets || []).map((dataset) => ({
+                        ...dataset,
+                        backgroundColor: '#1ABB9C'
+                    }))
+                },
                 options: {
                     responsive: true,
                     maintainAspectRatio: false,

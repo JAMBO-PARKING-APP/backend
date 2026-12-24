@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:parking_user_app/core/analytics_service.dart';
+import 'package:parking_user_app/core/api_error_message.dart';
 import 'package:parking_user_app/core/api_client.dart';
 import 'package:parking_user_app/features/parking/models/parking_session_model.dart';
 
@@ -54,6 +55,8 @@ class ParkingSessionProvider extends ChangeNotifier {
     required double longitude,
     String? slotId,
   }) async {
+    _errorMessage = null;
+    notifyListeners();
     try {
       final data = <String, dynamic>{
         'vehicle_id': vehicleId,
@@ -84,7 +87,7 @@ class ParkingSessionProvider extends ChangeNotifier {
           'success': false,
         },
       );
-      _errorMessage = 'Unable to start parking: $error';
+      _errorMessage = apiErrorMessage(error);
       notifyListeners();
       return false;
     }

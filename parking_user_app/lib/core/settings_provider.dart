@@ -5,20 +5,9 @@ class SettingsProvider extends ChangeNotifier {
   static const _languageKey = 'selected_language';
   static const languageNames = <String, String>{
     'en': 'English',
-    'fr': 'Français',
     'de': 'Deutsch',
-    'sw': 'Kiswahili',
-    'es': 'Español',
-    'ar': 'العربية',
   };
-  static const _supportedLocales = <Locale>[
-    Locale('en'),
-    Locale('fr'),
-    Locale('de'),
-    Locale('sw'),
-    Locale('es'),
-    Locale('ar'),
-  ];
+  static const _supportedLocales = <Locale>[Locale('en'), Locale('de')];
 
   Locale _currentLocale = const Locale('en');
   bool _initialized = false;

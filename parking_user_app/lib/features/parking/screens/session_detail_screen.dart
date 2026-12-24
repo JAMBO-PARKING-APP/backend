@@ -83,7 +83,7 @@ class _ParkingSessionDetailScreenState
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 28),
           children: [
             Text(
-              _isActive ? 'YOUR PARKING IS ACTIVE' : 'PARKING SESSION',
+              _isActive ? l10n.parkingIsActiveTitle : l10n.parkingSessionLabel,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white70,
@@ -94,7 +94,7 @@ class _ParkingSessionDetailScreenState
             ),
             const SizedBox(height: 6),
             Text(
-              session.zoneName ?? 'Parking zone',
+              session.zoneName ?? l10n.parkingZoneLabel,
               textAlign: TextAlign.center,
               style: const TextStyle(
                 color: Colors.white,
@@ -124,8 +124,8 @@ class _ParkingSessionDetailScreenState
                         Row(
                           mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            const Text(
-                              'PARKING PASS',
+                            Text(
+                              l10n.parkingPassLabel,
                               style: TextStyle(
                                 color: AppTheme.primaryColor,
                                 fontSize: 12,
@@ -135,8 +135,8 @@ class _ParkingSessionDetailScreenState
                             ),
                             _StatusBadge(
                               label: _isActive
-                                  ? 'ACTIVE'
-                                  : session.status.toUpperCase(),
+                                  ? l10n.activeSession
+                                  : l10n.ended,
                               color: statusColor,
                             ),
                           ],
@@ -209,18 +209,18 @@ class _ParkingSessionDetailScreenState
                           icon: Icons.payments_outlined,
                         ),
                         _TicketDetailRow(
-                          label: 'Vehicle',
+                          label: l10n.vehicleLabel,
                           value: session.vehiclePlate,
                           icon: Icons.directions_car_rounded,
                         ),
                         _TicketDetailRow(
-                          label: 'Parking zone',
-                          value: session.zoneName ?? 'Parking zone',
+                          label: l10n.parkingZoneLabel,
+                          value: session.zoneName ?? l10n.parkingZoneLabel,
                           icon: Icons.location_on_outlined,
                         ),
                         if ((session.slotCode ?? session.slotNumber) != null)
                           _TicketDetailRow(
-                            label: 'Parking slot',
+                            label: l10n.parkingSlotLabel,
                             value: session.slotCode ?? session.slotNumber!,
                             icon: Icons.local_parking_rounded,
                           ),
@@ -262,16 +262,16 @@ class _ParkingSessionDetailScreenState
               onPressed: () async {
                 await Clipboard.setData(ClipboardData(text: session.id));
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Parking pass ID copied.')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(l10n.parkingPassCopied)));
               },
               style: OutlinedButton.styleFrom(
                 foregroundColor: Colors.white,
                 side: const BorderSide(color: Colors.white70),
               ),
               icon: const Icon(Icons.copy_rounded),
-              label: const Text('Copy pass ID'),
+              label: Text(l10n.copyPassId),
             ),
             if (_isActive) ...[
               const SizedBox(height: 10),
@@ -293,23 +293,23 @@ class _ParkingSessionDetailScreenState
                         )
                       : const Icon(Icons.more_time_rounded),
                   label: Text(
-                    _isExtending ? 'Extending parking...' : 'Extend parking',
+                    _isExtending ? l10n.extendingParking : l10n.extendParking,
                   ),
                 ),
               if (!_session.canExtend)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'This space is reserved next, so the session cannot be extended.',
+                    l10n.sessionCannotExtendReserved,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70),
                   ),
                 ),
               if (_session.canExtend && _maxExtensionMinutes < 15)
-                const Padding(
+                Padding(
                   padding: EdgeInsets.only(bottom: 8),
                   child: Text(
-                    'The maximum parking duration for this zone has been reached.',
+                    l10n.maximumParkingDurationReached,
                     textAlign: TextAlign.center,
                     style: TextStyle(color: Colors.white70),
                   ),
@@ -327,7 +327,7 @@ class _ParkingSessionDetailScreenState
                         ),
                       )
                     : const Icon(Icons.stop_circle_outlined),
-                label: Text(_isEnding ? 'Ending session...' : 'End session'),
+                label: Text(_isEnding ? l10n.endingSession : l10n.endSession),
               ),
             ],
           ],
@@ -337,21 +337,20 @@ class _ParkingSessionDetailScreenState
   }
 
   Future<void> _endSession() async {
+    final l10n = AppLocalizations.of(context);
     final shouldEnd = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: const Text('End parking session?'),
-        content: const Text(
-          'Your parking session will stop and this QR pass will no longer be active.',
-        ),
+        title: Text(l10n.endParkingSessionTitle),
+        content: Text(l10n.sessionEndConfirmationBody),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Keep active'),
+            child: Text(l10n.keepActive),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('End session'),
+            child: Text(l10n.endSession),
           ),
         ],
       ),
@@ -364,17 +363,16 @@ class _ParkingSessionDetailScreenState
     if (!mounted) return;
     setState(() => _isEnding = false);
     if (!ended) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(provider.errorMessage ?? 'Could not end session.'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.couldNotEndSession)));
       return;
     }
     Navigator.of(context).pop();
   }
 
   Future<void> _extendSession() async {
+    final l10n = AppLocalizations.of(context);
     final durationMinutes = await showDialog<int>(
       context: context,
       builder: (_) => _ExtensionDurationDialog(
@@ -398,9 +396,7 @@ class _ParkingSessionDetailScreenState
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          extended == null
-              ? provider.errorMessage ?? 'Could not extend parking.'
-              : 'Parking extended successfully.',
+          extended == null ? l10n.sessionExtensionFailed : l10n.sessionExtended,
         ),
       ),
     );
@@ -549,16 +545,22 @@ class _ExtensionDurationDialogState extends State<_ExtensionDurationDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final locale = Localizations.localeOf(context).toLanguageTag();
     final extensionCost = widget.session.hourlyRate * _minutes / 60;
     return AlertDialog(
       scrollable: true,
-      title: const Text('Extend parking'),
+      title: Text(l10n.extendParking),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           Text(
-            'Your current session ends ${DateFormat('EEE, d MMM · h:mm a', locale).format(widget.session.plannedEndTime.toLocal())}.',
+            l10n.currentSessionEnds(
+              DateFormat(
+                'EEE, d MMM · h:mm a',
+                locale,
+              ).format(widget.session.plannedEndTime.toLocal()),
+            ),
             textAlign: TextAlign.center,
           ),
           const SizedBox(height: 10),
@@ -571,8 +573,15 @@ class _ExtensionDurationDialogState extends State<_ExtensionDurationDialog> {
           const SizedBox(height: 8),
           Text(
             widget.session.hourlyRate > 0
-                ? 'Estimated additional cost: ${formatZoneCurrency(context, amount: extensionCost, currencyCode: widget.session.currencyCode, currencySymbol: widget.session.currencySymbol)}'
-                : 'Current rate is unavailable. Refresh the session before extending.',
+                ? l10n.estimatedAdditionalCost(
+                    formatZoneCurrency(
+                      context,
+                      amount: extensionCost,
+                      currencyCode: widget.session.currencyCode,
+                      currencySymbol: widget.session.currencySymbol,
+                    ),
+                  )
+                : l10n.currentRateUnavailable,
             textAlign: TextAlign.center,
             style: Theme.of(
               context,
@@ -583,13 +592,13 @@ class _ExtensionDurationDialogState extends State<_ExtensionDurationDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text('Not now'),
+          child: Text(l10n.notNow),
         ),
         FilledButton(
           onPressed: widget.session.hourlyRate > 0
               ? () => Navigator.of(context).pop(_minutes)
               : null,
-          child: Text('Extend by ${_minutes}m'),
+          child: Text(l10n.extendByMinutes(_minutes)),
         ),
       ],
     );

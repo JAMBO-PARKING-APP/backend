@@ -1,0 +1,264 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{{ managed_user.full_name }} - {% trans "User Details" %}{% endblock %}
+{% block page_title %}{% trans "User Details" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
+    <div class="d-flex align-items-center gap-3">
+        <div class="user-avatar">{{ managed_user.first_name|first|upper }}{{ managed_user.last_name|first|upper }}</div>
+        <div>
+            <h1 class="h3 mb-1">{{ managed_user.full_name }}</h1>
+            <div class="d-flex flex-wrap gap-2 align-items-center">
+                <span class="badge text-bg-primary">{{ managed_user.get_role_display }}</span>
+                <span class="badge text-bg-{% if managed_user.is_active %}success{% else %}secondary{% endif %}">
+                    {% if managed_user.is_active %}{% trans "Active" %}{% else %}{% trans "Inactive" %}{% endif %}
+                </span>
+                {% if managed_user.is_verified %}<span class="badge text-bg-info">{% trans "Verified" %}</span>{% endif %}
+                <span class="text-muted small">{{ managed_user.phone }}</span>
+            </div>
+        </div>
+    </div>
+    <div class="d-flex flex-wrap gap-2">
+        <a href="{% url 'user-list' %}" class="btn btn-outline-secondary"><i class="bi bi-arrow-left me-1"></i>{% trans "Users" %}</a>
+        <a href="{% url 'user-edit' managed_user.pk %}" class="btn btn-primary"><i class="bi bi-pencil me-1"></i>{% trans "Edit account" %}</a>
+        {% if user.is_staff and user.is_superuser %}
+        <a href="{% url 'admin:accounts_user_change' managed_user.pk %}" class="btn btn-outline-dark"><i class="bi bi-sliders me-1"></i>{% trans "Django admin" %}</a>
+        {% endif %}
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Wallet balance" %}</div><div class="h3 mb-0 mt-2">{{ currency_symbol }}{{ wallet_balance|floatformat:2 }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Parking sessions" %}</div><div class="h3 mb-0 mt-2">{{ session_count }}</div><div class="small text-muted">{{ active_session_count }} {% trans "active" %}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Vehicles" %}</div><div class="h3 mb-0 mt-2">{{ vehicle_count }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Completed transaction value" %}</div><div class="h3 mb-0 mt-2">{{ currency_symbol }}{{ total_spent|floatformat:2 }}</div></div></div></div>
+</div>
+
+<div class="row g-4">
+    <div class="col-xl-4">
+        <section class="card h-100">
+            <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Account information" %}</h2></div>
+            <div class="card-body">
+                <dl class="detail-list mb-0">
+                    <dt>{% trans "Phone" %}</dt><dd>{{ managed_user.phone }}</dd>
+                    <dt>{% trans "Email" %}</dt><dd>{{ managed_user.email|default:_("Not provided") }}</dd>
+                    <dt>{% trans "Country" %}</dt><dd>{{ managed_user.country.name|default:_("Not assigned") }}</dd>
+                    <dt>{% trans "Address" %}</dt><dd>{{ managed_user.address|default:_("Not provided")|linebreaksbr }}</dd>
+                    <dt>{% trans "Parking profile" %}</dt><dd>{{ managed_user.get_parking_profile_display }}</dd>
+                    <dt>{% trans "Payment preference" %}</dt><dd>{{ managed_user.get_parking_payment_method_display }}</dd>
+                    <dt>{% trans "Joined" %}</dt><dd>{{ managed_user.created_at|date:"M d, Y H:i" }}</dd>
+                    <dt>{% trans "Last sign in" %}</dt><dd>{{ managed_user.last_login|date:"M d, Y H:i"|default:_("Never") }}</dd>
+                    <dt>{% trans "App / device" %}</dt><dd>{{ managed_user.app_version|default:"—" }} · {{ managed_user.device_model|default:"—" }} {{ managed_user.get_device_os_display }}</dd>
+                    <dt>{% trans "Last login device" %}</dt><dd>{{ managed_user.last_login_device|default:_("Not recorded") }}</dd>
+                </dl>
+                {% if managed_user.deletion_requested_at or managed_user.deletion_planned_at %}
+                <div class="alert alert-warning mt-3 mb-0">
+                    <strong>{% trans "Account deletion" %}</strong>
+                    {% if managed_user.deletion_requested_at %}<div class="small">{% trans "Requested" %}: {{ managed_user.deletion_requested_at|date:"M d, Y H:i" }}</div>{% endif %}
+                    {% if managed_user.deletion_planned_at %}<div class="small">{% trans "Scheduled" %}: {{ managed_user.deletion_planned_at|date:"M d, Y H:i" }}</div>{% endif %}
+                </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+
+    <div class="col-xl-8">
+        <section class="card mb-4">
+            <div class="card-header bg-white d-flex justify-content-between align-items-center">
+                <h2 class="h6 mb-0">{% trans "Account controls" %}</h2>
+                <span class="small text-muted">{% trans "Changes are recorded on this account." %}</span>
+            </div>
+            <div class="card-body d-flex flex-wrap gap-3 align-items-center justify-content-between">
+                <div>
+                    <div class="fw-semibold">{% trans "Sign-in status" %}</div>
+                    <div class="small text-muted">{% trans "Inactive accounts cannot sign in." %}</div>
+                </div>
+                <form method="post" action="{% url 'user-account-action' managed_user.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="{% if managed_user.is_active %}deactivate{% else %}activate{% endif %}">
+                    <button class="btn btn-{% if managed_user.is_active %}outline-danger{% else %}outline-success{% endif %}" type="submit" {% if user.pk == managed_user.pk and managed_user.is_active %}disabled{% endif %} {% if managed_user.is_active %}onclick="return confirm('{% trans "Deactivate this account?" %}')"{% endif %}>
+                        {% if managed_user.is_active %}{% trans "Deactivate account" %}{% else %}{% trans "Activate account" %}{% endif %}
+                    </button>
+                </form>
+            </div>
+            <div class="card-body border-top d-flex flex-wrap gap-3 align-items-center justify-content-between">
+                <div>
+                    <div class="fw-semibold">{% trans "Identity verification" %}</div>
+                    <div class="small text-muted">{% trans "Reflect the verification state recorded for this account." %}</div>
+                </div>
+                <form method="post" action="{% url 'user-account-action' managed_user.pk %}">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="{% if managed_user.is_verified %}unverify{% else %}verify{% endif %}">
+                    <button class="btn btn-outline-primary" type="submit">
+                        {% if managed_user.is_verified %}{% trans "Remove verification" %}{% else %}{% trans "Mark as verified" %}{% endif %}
+                    </button>
+                </form>
+            </div>
+        </section>
+        {% if user.is_staff or user.is_superuser %}
+        <section class="card mb-4">
+            <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Wallet management" %}</h2></div>
+            <div class="card-body d-flex flex-wrap justify-content-between align-items-center gap-3">
+                <div>
+                    <div class="fw-semibold">{% trans "Add a fixed wallet credit" %}</div>
+                    <div class="small text-muted">{% trans "Adds 10,000 in the selected local currency and records a ledger entry." %}</div>
+                </div>
+                <form method="post" action="{% url 'user-account-action' managed_user.pk %}" onsubmit="return confirm('{% trans "Add 10,000 to this wallet?" %}')">
+                    {% csrf_token %}
+                    <input type="hidden" name="action" value="topup">
+                    <button class="btn btn-outline-primary" type="submit"><i class="bi bi-plus-circle me-1"></i>{% trans "Top up 10,000" %}</button>
+                </form>
+            </div>
+        </section>
+        {% endif %}
+
+        {% if managed_user.role == 'officer' %}
+        <section class="card mb-4">
+            <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Officer assignments" %}</h2></div>
+            <div class="card-body">
+                <div class="form-check form-switch mb-3">
+                    <input class="form-check-input" type="checkbox" role="switch" disabled {% if managed_user.can_receive_chats %}checked{% endif %}>
+                    <label class="form-check-label">{% trans "Available for support conversations" %}</label>
+                </div>
+                {% if assigned_zones %}
+                <div class="d-flex flex-wrap gap-2">
+                    {% for zone in assigned_zones %}
+                    <a href="{% url 'zone-detail' zone.pk %}" class="badge text-bg-light border text-decoration-none">{{ zone.name }}</a>
+                    {% endfor %}
+                </div>
+                {% else %}<span class="text-muted small">{% trans "No zones assigned." %}</span>{% endif %}
+            </div>
+        </section>
+        {% endif %}
+    </div>
+</div>
+
+<section class="card mt-4">
+    <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Vehicles" %} <span class="text-muted">({{ vehicle_count }})</span></h2></div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead><tr><th>{% trans "Plate" %}</th><th>{% trans "Vehicle" %}</th><th>{% trans "Region" %}</th><th>{% trans "Capabilities" %}</th><th>{% trans "Status" %}</th></tr></thead>
+            <tbody>
+                {% for vehicle in vehicles %}
+                <tr>
+                    <td><a href="{% url 'vehicle-detail' vehicle.pk %}" class="fw-semibold text-decoration-none">{{ vehicle.license_plate }}</a></td>
+                    <td>{{ vehicle.make }} {{ vehicle.model }} {{ vehicle.color }}</td>
+                    <td>{{ vehicle.country_code|default:"—" }}{% if vehicle.region %} · {{ vehicle.region }}{% endif %}</td>
+                    <td>{% if vehicle.is_rental %}<span class="badge text-bg-light">{% trans "Rental" %}</span>{% endif %}{% if vehicle.is_ev %}<span class="badge text-bg-success">{% trans "EV" %}</span>{% endif %}{% if vehicle.express_pay_enabled %}<span class="badge text-bg-info">{% trans "Express pay" %}</span>{% endif %}</td>
+                    <td>{% if vehicle.is_active %}{% trans "Active" %}{% else %}{% trans "Inactive" %}{% endif %}</td>
+                </tr>
+                {% empty %}<tr><td colspan="5" class="text-center text-muted py-4">{% trans "No vehicles registered." %}</td></tr>{% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<div class="row g-4 mt-1">
+    <div class="col-xl-6">
+        <section class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between"><h2 class="h6 mb-0">{% trans "Recent parking sessions" %}</h2><span class="small text-muted">{{ session_count }}</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>{% trans "Zone" %}</th><th>{% trans "Started" %}</th><th>{% trans "Cost" %}</th><th>{% trans "Status" %}</th></tr></thead>
+                    <tbody>{% for session in parking_sessions %}
+                    <tr><td><a href="{% url 'session-detail' session.pk %}" class="text-decoration-none">{{ session.zone.name }}</a><div class="small text-muted">{{ session.vehicle.license_plate|default:session.guest_license_plate }}</div></td><td>{{ session.start_time|date:"M d, H:i" }}</td><td>{{ currency_symbol }}{{ session.final_cost|default:session.estimated_cost|floatformat:2 }}</td><td><span class="badge text-bg-light">{{ session.get_status_display }}</span></td></tr>
+                    {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No parking sessions." %}</td></tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <div class="col-xl-6">
+        <section class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between"><h2 class="h6 mb-0">{% trans "Violations" %}</h2><span class="small text-muted">{{ violation_count }}</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Fine" %}</th><th>{% trans "Payment" %}</th></tr></thead>
+                    <tbody>{% for violation in violations %}
+                    <tr><td><a href="{% url 'violation-detail' violation.pk %}" class="text-decoration-none">{{ violation.created_at|date:"M d, Y" }}</a></td><td>{{ violation.get_violation_type_display }}</td><td>{{ currency_symbol }}{{ violation.fine_amount|floatformat:2 }}</td><td>{% if violation.is_paid %}<span class="badge text-bg-success">{% trans "Paid" %}</span>{% else %}<span class="badge text-bg-warning">{% trans "Unpaid" %}</span>{% endif %}</td></tr>
+                    {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No violations." %}</td></tr>{% endfor %}</tbody>
+                </table>
+            </div>
+            {% if unpaid_violation_count %}<div class="card-footer small text-warning-emphasis">{{ unpaid_violation_count }} {% trans "unpaid violations" %}</div>{% endif %}
+        </section>
+    </div>
+</div>
+
+<div class="row g-4 mt-1">
+    <div class="col-xl-6">
+        <section class="card h-100">
+            <div class="card-header bg-white d-flex justify-content-between"><h2 class="h6 mb-0">{% trans "Payment transactions" %}</h2><span class="small text-muted">{{ transaction_count }}</span></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Method" %}</th><th>{% trans "Status" %}</th></tr></thead>
+                    <tbody>{% for transaction in transactions %}
+                    <tr><td><a href="{% url 'payment-detail' transaction.pk %}" class="text-decoration-none">{{ transaction.created_at|date:"M d, Y H:i" }}</a></td><td>{{ currency_symbol }}{{ transaction.amount|floatformat:2 }}</td><td>{{ transaction.payment_method|default:"—" }}</td><td>{{ transaction.get_status_display }}</td></tr>
+                    {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No payment transactions." %}</td></tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+    <div class="col-xl-6">
+        <section class="card h-100">
+            <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Wallet ledger" %}</h2></div>
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Activity" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Balance after" %}</th></tr></thead>
+                    <tbody>{% for entry in wallet_transactions %}
+                    <tr><td>{{ entry.created_at|date:"M d, Y H:i" }}</td><td>{{ entry.get_transaction_type_display }}</td><td>{{ currency_symbol }}{{ entry.amount|floatformat:2 }}</td><td>{% if entry.closing_balance != None %}{{ currency_symbol }}{{ entry.closing_balance|floatformat:2 }}{% else %}—{% endif %}</td></tr>
+                    {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No wallet entries." %}</td></tr>{% endfor %}</tbody>
+                </table>
+            </div>
+        </section>
+    </div>
+</div>
+
+<div class="row g-4 mt-1">
+    <div class="col-xl-6">
+        <section class="card h-100">
+            <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Support conversations" %}</h2></div>
+            <div class="list-group list-group-flush">
+                {% for conversation in conversations %}
+                <a href="{% url 'chat-detail' conversation.pk %}" class="list-group-item list-group-item-action d-flex justify-content-between">
+                    <span>{{ conversation.subject }}<small class="d-block text-muted">{{ conversation.created_at|date:"M d, Y H:i" }}</small></span><span class="badge text-bg-light align-self-center">{{ conversation.get_status_display }}</span>
+                </a>
+                {% empty %}<div class="list-group-item text-muted">{% trans "No support conversations." %}</div>{% endfor %}
+            </div>
+        </section>
+    </div>
+    <div class="col-xl-6">
+        <section class="card h-100">
+            <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Recent notifications" %}</h2></div>
+            <div class="list-group list-group-flush">
+                {% for notification in notifications %}
+                <div class="list-group-item">
+                    <div class="d-flex justify-content-between gap-2"><strong>{{ notification.title }}</strong><small class="text-muted text-nowrap">{{ notification.created_at|date:"M d, H:i" }}</small></div>
+                    <div class="small text-muted">{{ notification.message|truncatechars:180 }}</div>
+                </div>
+                {% empty %}<div class="list-group-item text-muted">{% trans "No notifications." %}</div>{% endfor %}
+            </div>
+        </section>
+    </div>
+</div>
+
+{% if officer_logs %}
+<section class="card mt-4">
+    <div class="card-header bg-white"><h2 class="h6 mb-0">{% trans "Officer activity log" %}</h2></div>
+    <div class="table-responsive"><table class="table table-hover mb-0">
+        <thead><tr><th>{% trans "Time" %}</th><th>{% trans "Action" %}</th><th>{% trans "Details" %}</th></tr></thead>
+        <tbody>{% for log in officer_logs %}<tr><td>{{ log.created_at|date:"M d, Y H:i:s" }}</td><td>{{ log.action }}</td><td><code>{{ log.details|default:"—" }}</code></td></tr>{% endfor %}</tbody>
+    </table></div>
+</section>
+{% endif %}
+{% endblock %}
+
+{% block extra_css %}
+<style>
+    .user-avatar { align-items: center; background: var(--bs-primary); border-radius: 16px; color: #fff; display: flex; font-size: 1.25rem; font-weight: 700; height: 58px; justify-content: center; width: 58px; }
+    .metric-card { border: 1px solid var(--bs-border-color); border-radius: 14px; }
+    .detail-list { display: grid; grid-template-columns: minmax(115px, 1fr) 2fr; gap: .7rem 1rem; }
+    .detail-list dt { color: var(--bs-secondary-color); font-size: .875rem; font-weight: 500; }
+    .detail-list dd { margin: 0; overflow-wrap: anywhere; }
+</style>
+{% endblock %}

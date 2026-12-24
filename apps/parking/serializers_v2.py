@@ -25,7 +25,8 @@ class ZoneDetailSerializer(serializers.ModelSerializer):
                   'total_slots', 'capacity', 'available_slots', 'occupied_slots', 'occupancy_rate',
                   'latitude', 'longitude', 'radius_meters', 'zone_image', 'diagram_image',
                   'diagram_width', 'diagram_height', 'slots', 'created_at',
-                  'zone_type', 'supports_reservations', 'currency', 'currency_symbol']
+                  'zone_type', 'supports_reservations', 'supports_anpr', 'supports_ev',
+                  'operator_name', 'map_polygon', 'currency', 'currency_symbol']
     
     def get_available_slots(self, obj):
         return getattr(obj, 'annotated_available_slots', obj.available_slots)
@@ -63,7 +64,8 @@ class ZoneListSerializer(serializers.ModelSerializer):
         fields = ['id', 'name', 'code', 'description', 'hourly_rate', 'max_duration_hours',
                   'total_slots', 'capacity', 'available_slots', 'occupied_slots', 'occupancy_rate', 'latitude', 
                   'longitude', 'radius_meters', 'zone_image', 'distance', 'created_at',
-                  'zone_type', 'supports_reservations', 'currency', 'currency_symbol']
+                  'zone_type', 'supports_reservations', 'supports_anpr', 'supports_ev',
+                  'operator_name', 'map_polygon', 'currency', 'currency_symbol']
     
     def get_available_slots(self, obj):
         return getattr(obj, 'annotated_available_slots', obj.available_slots)
@@ -97,13 +99,17 @@ class ParkingSessionSerializer(serializers.ModelSerializer):
     currency = serializers.SerializerMethodField()
     currency_symbol = serializers.SerializerMethodField()
     vehicle_plate = serializers.CharField(source='vehicle.license_plate', read_only=True)
+    vehicle_id = serializers.UUIDField(source='vehicle.id', read_only=True)
+    zone_id = serializers.UUIDField(source='zone.id', read_only=True)
     slot_code = serializers.CharField(source='parking_slot.slot_code', read_only=True)
     slot_type = serializers.CharField(source='parking_slot.slot_type', read_only=True)
     duration_minutes = serializers.ReadOnlyField()
+    note = serializers.CharField(source='user_note', read_only=True)
     
     class Meta:
         model = ParkingSession
-        fields = ['id', 'vehicle_plate', 'zone_name', 'hourly_rate', 'slot_code', 'slot_type', 
+        fields = ['id', 'vehicle_id', 'zone_id', 'vehicle_plate', 'zone_name', 'hourly_rate',
+                  'slot_code', 'slot_type', 'profile_type', 'note',
                   'start_time', 'planned_end_time', 'actual_end_time', 'duration_minutes',
                   'status', 'is_overdue', 'estimated_cost', 'final_cost', 'qr_code_data',
                   'can_extend', 'auto_extend_enabled', 'created_at', 'currency', 'currency_symbol',
@@ -125,12 +131,16 @@ class StartParkingSerializer(serializers.Serializer):
     slot_id = serializers.UUIDField(required=False, allow_null=True)
     duration_hours = serializers.DecimalField(max_digits=10, decimal_places=5, default=1, min_value=0.25, max_value=24)
     payment_method = serializers.ChoiceField(choices=['wallet', 'pesapal'], default='wallet')
+    profile_type = serializers.ChoiceField(choices=['private', 'business'], default='private')
+    idempotency_key = serializers.CharField(max_length=100, required=False, allow_blank=False)
 
 class EndParkingSerializer(serializers.Serializer):
     session_id = serializers.UUIDField()
+    idempotency_key = serializers.CharField(max_length=100, required=False, allow_blank=False)
 
 class ExtendParkingSerializer(serializers.Serializer):
     session_id = serializers.UUIDField()
+    idempotency_key = serializers.CharField(max_length=100, required=False, allow_blank=False)
     additional_hours = serializers.DecimalField(
         max_digits=5,
         decimal_places=2,
@@ -194,11 +204,16 @@ class CreateReservationSerializer(serializers.Serializer):
 class ZoneSerializer(serializers.ModelSerializer):
     """Simple zone serializer for officer app"""
     active_sessions = serializers.SerializerMethodField()
+    slots = ParkingSlotSerializer(many=True, read_only=True)
     
     class Meta:
         model = Zone
-        fields = ['id', 'name', 'code', 'total_slots', 'occupied_slots', 
-                  'available_slots', 'active_sessions', 'latitude', 'longitude']
+        fields = [
+            'id', 'name', 'code', 'total_slots', 'occupied_slots',
+            'available_slots', 'active_sessions', 'latitude', 'longitude',
+            'operator_name', 'supports_anpr', 'supports_ev',
+            'radius_meters', 'diagram_width', 'diagram_height', 'slots',
+        ]
     
     def get_active_sessions(self, obj):
         """Get count of active sessions in this zone"""

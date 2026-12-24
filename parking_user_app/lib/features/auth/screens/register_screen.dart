@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/localizations.dart';
 import 'package:parking_user_app/features/common/models/country_model.dart';
 import 'package:parking_user_app/features/auth/providers/auth_provider.dart';
 import 'package:provider/provider.dart';
@@ -67,9 +68,10 @@ class _RegisterScreenState extends State<RegisterScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
       backgroundColor: AppTheme.backgroundColor,
-      appBar: AppBar(title: const Text('Create account')),
+      appBar: AppBar(title: Text(l10n.createAccount)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(18, 12, 18, 28),
@@ -90,7 +92,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                         ),
                         borderRadius: BorderRadius.circular(24),
                       ),
-                      child: const Row(
+                      child: Row(
                         children: [
                           CircleAvatar(
                             radius: 25,
@@ -107,7 +109,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'PARK SMARTER',
+                                  l10n.parkSmarter,
                                   style: TextStyle(
                                     color: Colors.white70,
                                     fontSize: 10,
@@ -117,7 +119,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                                 SizedBox(height: 5),
                                 Text(
-                                  'Your next trip starts here',
+                                  l10n.tripStartsHere,
                                   style: TextStyle(
                                     color: Colors.white,
                                     fontSize: 19,
@@ -145,13 +147,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             Text(
-                              'Create your account',
-                              style: Theme.of(context).textTheme.headlineMedium,
+                              l10n.createYourAccount,
+                              style: Theme.of(context).textTheme.headlineMedium
+                                  ?.copyWith(fontWeight: FontWeight.w800),
                             ),
                             const SizedBox(height: 6),
                             Text(
-                              'A few details are all you need to get started.',
-                              style: Theme.of(context).textTheme.bodyMedium,
+                              l10n.accountCreateSubtitle,
+                              style: Theme.of(
+                                context,
+                              ).textTheme.bodyMedium?.copyWith(height: 1.5),
                             ),
                             const SizedBox(height: 18),
                             Consumer<SettingsProvider>(
@@ -159,9 +164,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return DropdownButtonFormField<String>(
                                   initialValue:
                                       settings.currentLocale.languageCode,
-                                  decoration: const InputDecoration(
-                                    labelText: 'App language',
-                                    prefixIcon: Icon(Icons.translate_rounded),
+                                  decoration: InputDecoration(
+                                    labelText: l10n.appLanguage,
+                                    prefixIcon: const Icon(
+                                      Icons.translate_rounded,
+                                    ),
                                   ),
                                   items: settings.supportedLocales
                                       .map(
@@ -191,13 +198,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               controller: _firstName,
                               textCapitalization: TextCapitalization.words,
                               autofillHints: const [AutofillHints.givenName],
-                              decoration: const InputDecoration(
-                                labelText: 'First name',
-                                prefixIcon: Icon(Icons.person_outline_rounded),
+                              decoration: InputDecoration(
+                                labelText: l10n.firstName,
+                                prefixIcon: const Icon(
+                                  Icons.person_outline_rounded,
+                                ),
                               ),
                               validator: (value) =>
                                   value == null || value.trim().isEmpty
-                                  ? 'Required'
+                                  ? l10n.requiredField
                                   : null,
                             ),
                             const SizedBox(height: 12),
@@ -205,13 +214,15 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               controller: _lastName,
                               textCapitalization: TextCapitalization.words,
                               autofillHints: const [AutofillHints.familyName],
-                              decoration: const InputDecoration(
-                                labelText: 'Last name',
-                                prefixIcon: Icon(Icons.person_outline_rounded),
+                              decoration: InputDecoration(
+                                labelText: l10n.lastName,
+                                prefixIcon: const Icon(
+                                  Icons.person_outline_rounded,
+                                ),
                               ),
                               validator: (value) =>
                                   value == null || value.trim().isEmpty
-                                  ? 'Required'
+                                  ? l10n.requiredField
                                   : null,
                             ),
                             const SizedBox(height: 12),
@@ -235,8 +246,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         CrossAxisAlignment.stretch,
                                     children: [
                                       Text(
-                                        countryProv.errorMessage ??
-                                            'No countries with phone codes are available.',
+                                        l10n.noCountriesWithPhoneCodes,
                                         style: TextStyle(
                                           color: Theme.of(
                                             context,
@@ -247,9 +257,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                         onPressed: countryProv.isLoading
                                             ? null
                                             : _loadCountries,
-                                        child: const Text(
-                                          'Retry loading countries',
-                                        ),
+                                        child: Text(l10n.retryLoadingCountries),
                                       ),
                                     ],
                                   );
@@ -263,9 +271,11 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 return DropdownButtonFormField<String>(
                                   initialValue: selectedCode,
                                   isExpanded: true,
-                                  decoration: const InputDecoration(
-                                    labelText: 'Country / calling code',
-                                    prefixIcon: Icon(Icons.public_rounded),
+                                  decoration: InputDecoration(
+                                    labelText: l10n.countryCallingCode,
+                                    prefixIcon: const Icon(
+                                      Icons.public_rounded,
+                                    ),
                                   ),
                                   items: countries.map((c) {
                                     return DropdownMenuItem(
@@ -290,16 +300,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               autofillHints: const [
                                 AutofillHints.telephoneNumber,
                               ],
-                              decoration: const InputDecoration(
-                                labelText: 'Phone number',
-                                hintText: 'Local number without country code',
-                                prefixIcon: Icon(Icons.phone_rounded),
+                              decoration: InputDecoration(
+                                labelText: l10n.phoneNumber,
+                                hintText: l10n.localNumberHint,
+                                prefixIcon: const Icon(Icons.phone_rounded),
                               ),
                               validator: (value) {
                                 final digits =
                                     value?.replaceAll(RegExp(r'\D'), '') ?? '';
                                 return digits.length < 6
-                                    ? 'Enter a valid phone number'
+                                    ? l10n.validPhoneNumber
                                     : null;
                               },
                             ),
@@ -308,14 +318,14 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               controller: _email,
                               keyboardType: TextInputType.emailAddress,
                               autofillHints: const [AutofillHints.email],
-                              decoration: const InputDecoration(
-                                labelText: 'Email (optional)',
-                                prefixIcon: Icon(Icons.email_outlined),
+                              decoration: InputDecoration(
+                                labelText: l10n.optionalEmail,
+                                prefixIcon: const Icon(Icons.email_outlined),
                               ),
                               validator: (value) {
                                 final email = value?.trim() ?? '';
                                 if (email.isNotEmpty && !email.contains('@')) {
-                                  return 'Enter a valid email address';
+                                  return l10n.validEmail;
                                 }
                                 return null;
                               },
@@ -326,7 +336,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               obscureText: _obscurePassword,
                               autofillHints: const [AutofillHints.newPassword],
                               decoration: InputDecoration(
-                                labelText: 'Password',
+                                labelText: l10n.passwordLabel,
                                 prefixIcon: const Icon(
                                   Icons.lock_outline_rounded,
                                 ),
@@ -343,7 +353,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               ),
                               validator: (value) =>
                                   value == null || value.length < 6
-                                  ? 'Minimum 6 characters'
+                                  ? l10n.minimumPasswordLength
                                   : null,
                             ),
                             const SizedBox(height: 12),
@@ -352,7 +362,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                               obscureText: _obscureConfirm,
                               autofillHints: const [AutofillHints.newPassword],
                               decoration: InputDecoration(
-                                labelText: 'Confirm password',
+                                labelText: l10n.confirmPassword,
                                 prefixIcon: const Icon(
                                   Icons.lock_reset_rounded,
                                 ),
@@ -368,7 +378,7 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                 ),
                               ),
                               validator: (value) => value != _password.text
-                                  ? 'Passwords do not match'
+                                  ? l10n.passwordsDoNotMatch
                                   : null,
                             ),
                             const SizedBox(height: 20),
@@ -388,15 +398,13 @@ class _RegisterScreenState extends State<RegisterScreen> {
                                           color: Colors.white,
                                         ),
                                       )
-                                    : const Text('Create account'),
+                                    : Text(l10n.createAccount),
                               ),
                             ),
                             const SizedBox(height: 8),
                             TextButton(
                               onPressed: () => Navigator.of(context).pop(),
-                              child: const Text(
-                                'Already have an account? Sign in',
-                              ),
+                              child: Text(l10n.alreadyHaveAccount),
                             ),
                           ],
                         ),
@@ -413,17 +421,16 @@ class _RegisterScreenState extends State<RegisterScreen> {
   }
 
   Future<void> _submit() async {
+    final l10n = AppLocalizations.of(context);
     if (!_formKey.currentState!.validate()) return;
 
     final countries = _countriesWithDialCodes(
       context.read<CountryProvider>().countries,
     );
     if (countries.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Load a country before creating an account.'),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.loadCountryBeforeRegister)));
       return;
     }
     final selectedCountry = countries.firstWhere(
@@ -449,13 +456,9 @@ class _RegisterScreenState extends State<RegisterScreen> {
     if (success) {
       Navigator.of(context).pop();
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            context.read<AuthProvider>().errorMessage ?? 'Registration failed',
-          ),
-        ),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.registrationFailed)));
     }
   }
 }

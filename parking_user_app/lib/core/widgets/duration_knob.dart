@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/localizations.dart';
 
 class DurationKnob extends StatelessWidget {
   const DurationKnob({
@@ -23,120 +24,142 @@ class DurationKnob extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final boundedMinutes = minutes.clamp(minMinutes, maxMinutes).toInt();
     final progress = maxMinutes <= minMinutes
         ? 0.0
         : (boundedMinutes - minMinutes) / (maxMinutes - minMinutes);
-    return Semantics(
-      label: 'Parking duration',
-      value: _formatDuration(boundedMinutes),
-      increasedValue: _formatDuration(
-        (boundedMinutes + 5).clamp(minMinutes, maxMinutes).toInt(),
-      ),
-      decreasedValue: _formatDuration(
-        (boundedMinutes - 5).clamp(minMinutes, maxMinutes).toInt(),
-      ),
-      slider: true,
-      onIncrease: () =>
-          onChanged((boundedMinutes + 5).clamp(minMinutes, maxMinutes).toInt()),
-      onDecrease: () =>
-          onChanged((boundedMinutes - 5).clamp(minMinutes, maxMinutes).toInt()),
-      child: Center(
-        child: GestureDetector(
-          behavior: HitTestBehavior.opaque,
-          onPanDown: (details) => _updateFromPosition(
-            context,
-            details.localPosition,
-            boundedMinutes,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dialSize = math
+            .min(
+              224.0,
+              constraints.maxWidth.isFinite
+                  ? constraints.maxWidth - 112
+                  : 224.0,
+            )
+            .clamp(176.0, 224.0)
+            .toDouble();
+        return Semantics(
+          label: l10n.parkingDuration,
+          value: _formatDuration(l10n, boundedMinutes),
+          increasedValue: _formatDuration(
+            l10n,
+            (boundedMinutes + 5).clamp(minMinutes, maxMinutes).toInt(),
           ),
-          onPanUpdate: (details) => _updateFromPosition(
-            context,
-            details.localPosition,
-            boundedMinutes,
+          decreasedValue: _formatDuration(
+            l10n,
+            (boundedMinutes - 5).clamp(minMinutes, maxMinutes).toInt(),
           ),
-          onTapUp: (details) {
-            final center = const Offset(112, 112);
-            if ((details.localPosition - center).distance >= 48) {
-              _updateFromPosition(
-                context,
-                details.localPosition,
-                boundedMinutes,
-              );
-            }
-          },
-          child: SizedBox(
-            width: 224,
-            height: 224,
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                CustomPaint(
-                  size: const Size.square(224),
-                  painter: _DurationDialPainter(progress: progress),
+          slider: true,
+          onIncrease: () => onChanged(
+            (boundedMinutes + 5).clamp(minMinutes, maxMinutes).toInt(),
+          ),
+          onDecrease: () => onChanged(
+            (boundedMinutes - 5).clamp(minMinutes, maxMinutes).toInt(),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                l10n.parkingTimeLabel,
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.2,
                 ),
-                Material(
-                  color: Colors.white,
-                  shape: const CircleBorder(),
-                  elevation: 3,
-                  child: InkWell(
-                    customBorder: const CircleBorder(),
-                    onTap: () => _editDuration(context, boundedMinutes),
+              ),
+              const SizedBox(height: 3),
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 140),
+                child: Text(
+                  _formatDuration(l10n, boundedMinutes),
+                  key: ValueKey(boundedMinutes),
+                  style: Theme.of(context).textTheme.headlineLarge?.copyWith(
+                    color: AppTheme.primaryDark,
+                    fontSize: 38,
+                    fontWeight: FontWeight.w800,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ),
+              const SizedBox(height: 10),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  _DialStepButton(
+                    tooltip: l10n.reduceDuration,
+                    icon: Icons.remove_rounded,
+                    enabled: boundedMinutes > minMinutes,
+                    onPressed: () => onChanged(
+                      (boundedMinutes - 5)
+                          .clamp(minMinutes, maxMinutes)
+                          .toInt(),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onPanDown: (details) => _updateFromPosition(
+                      details.localPosition,
+                      boundedMinutes,
+                      dialSize,
+                    ),
+                    onPanUpdate: (details) => _updateFromPosition(
+                      details.localPosition,
+                      boundedMinutes,
+                      dialSize,
+                    ),
+                    onTapUp: (details) => _updateFromPosition(
+                      details.localPosition,
+                      boundedMinutes,
+                      dialSize,
+                    ),
                     child: SizedBox(
-                      width: 126,
-                      height: 126,
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          const Text(
-                            'PARKING TIME',
-                            style: TextStyle(
-                              color: AppTheme.textSecondary,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 7),
-                          Text(
-                            _formatDuration(boundedMinutes),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: AppTheme.primaryDark,
-                              fontSize: 21,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'TAP TO EDIT',
-                            style: TextStyle(
-                              color: AppTheme.primaryColor,
-                              fontSize: 9,
-                              fontWeight: FontWeight.w800,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ],
+                      width: dialSize,
+                      height: dialSize,
+                      child: CustomPaint(
+                        painter: _DurationDialPainter(progress: progress),
                       ),
                     ),
                   ),
-                ),
-              ],
-            ),
+                  const SizedBox(width: 8),
+                  _DialStepButton(
+                    tooltip: l10n.increaseDuration,
+                    icon: Icons.add_rounded,
+                    enabled: boundedMinutes < maxMinutes,
+                    onPressed: () => onChanged(
+                      (boundedMinutes + 5)
+                          .clamp(minMinutes, maxMinutes)
+                          .toInt(),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              Text(
+                '${l10n.dragToAdjust} · ${l10n.fiveMinutes}',
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.labelSmall?.copyWith(color: AppTheme.textSecondary),
+              ),
+              TextButton.icon(
+                onPressed: () => _editDuration(context, boundedMinutes),
+                icon: const Icon(Icons.edit_outlined, size: 16),
+                label: Text(l10n.tapToEditDuration),
+              ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 
-  void _updateFromPosition(
-    BuildContext context,
-    Offset position,
-    int currentMinutes,
-  ) {
-    const center = Offset(112, 112);
+  void _updateFromPosition(Offset position, int currentMinutes, double size) {
+    final center = Offset(size / 2, size / 2);
     final offset = position - center;
-    if (offset.distance < 72) return;
+    if (offset.distance < size * 0.29) return;
 
     final angle = math.atan2(offset.dy, offset.dx);
     var angleFromStart = (angle - _startAngle) % (math.pi * 2);
@@ -166,13 +189,40 @@ class DurationKnob extends StatelessWidget {
     }
   }
 
-  String _formatDuration(int value) {
+  String _formatDuration(AppLocalizations l10n, int value) {
     final hours = value ~/ 60;
     final remainder = value % 60;
-    if (hours == 0) return '${remainder}m';
-    if (remainder == 0) return '${hours}h';
-    return '${hours}h ${remainder}m';
+    if (hours == 0) return '$remainder ${l10n.minuteAbbrev}';
+    if (remainder == 0) return '$hours ${l10n.hourAbbrev}';
+    return '$hours ${l10n.hourAbbrev} $remainder ${l10n.minuteAbbrev}';
   }
+}
+
+class _DialStepButton extends StatelessWidget {
+  const _DialStepButton({
+    required this.tooltip,
+    required this.icon,
+    required this.enabled,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final bool enabled;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: tooltip,
+    onPressed: enabled ? onPressed : null,
+    style: IconButton.styleFrom(
+      backgroundColor: AppTheme.primaryColor.withValues(alpha: 0.08),
+      foregroundColor: AppTheme.primaryColor,
+      disabledBackgroundColor: AppTheme.borderColor.withValues(alpha: 0.5),
+      minimumSize: const Size(42, 42),
+    ),
+    icon: Icon(icon, size: 20),
+  );
 }
 
 class _DurationInputDialog extends StatefulWidget {
@@ -207,43 +257,47 @@ class _DurationInputDialogState extends State<_DurationInputDialog> {
   }
 
   @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Set parking time'),
-    content: TextField(
-      controller: _controller,
-      autofocus: true,
-      keyboardType: TextInputType.number,
-      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-      decoration: InputDecoration(
-        labelText: 'Minutes',
-        helperText:
-            'Choose between ${widget.minMinutes} and ${widget.maxMinutes} minutes',
-        errorText: _errorText,
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return AlertDialog(
+      title: Text(l10n.setParkingTime),
+      content: TextField(
+        controller: _controller,
+        autofocus: true,
+        keyboardType: TextInputType.number,
+        inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        decoration: InputDecoration(
+          labelText: l10n.minutes,
+          helperText: l10n.durationRange(widget.minMinutes, widget.maxMinutes),
+          errorText: _errorText,
+        ),
       ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.of(context).pop(),
-        child: const Text('Cancel'),
-      ),
-      FilledButton(
-        onPressed: () {
-          final value = int.tryParse(_controller.text);
-          if (value == null ||
-              value < widget.minMinutes ||
-              value > widget.maxMinutes) {
-            setState(
-              () => _errorText =
-                  'Enter a value from ${widget.minMinutes} to ${widget.maxMinutes}.',
-            );
-            return;
-          }
-          Navigator.of(context).pop(value);
-        },
-        child: const Text('Apply'),
-      ),
-    ],
-  );
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text(l10n.cancel),
+        ),
+        FilledButton(
+          onPressed: () {
+            final value = int.tryParse(_controller.text);
+            if (value == null ||
+                value < widget.minMinutes ||
+                value > widget.maxMinutes) {
+              setState(
+                () => _errorText = l10n.invalidDurationRange(
+                  widget.minMinutes,
+                  widget.maxMinutes,
+                ),
+              );
+              return;
+            }
+            Navigator.of(context).pop(value);
+          },
+          child: Text(l10n.apply),
+        ),
+      ],
+    );
+  }
 }
 
 class _DurationDialPainter extends CustomPainter {
@@ -257,17 +311,17 @@ class _DurationDialPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final center = Offset(size.width / 2, size.height / 2);
-    final radius = size.width / 2 - 16;
+    final radius = size.width / 2 - 20;
     final bounds = Rect.fromCircle(center: center, radius: radius);
     final trackPaint = Paint()
       ..color = AppTheme.borderColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 12
+      ..strokeWidth = 9
       ..strokeCap = StrokeCap.round;
     final activePaint = Paint()
       ..color = AppTheme.primaryColor
       ..style = PaintingStyle.stroke
-      ..strokeWidth = 12
+      ..strokeWidth = 9
       ..strokeCap = StrokeCap.round;
 
     canvas.drawArc(bounds, _startAngle, _sweepAngle, false, trackPaint);
@@ -286,23 +340,36 @@ class _DurationDialPainter extends CustomPainter {
       center.dx + radius * math.cos(thumbAngle),
       center.dy + radius * math.sin(thumbAngle),
     );
-    canvas.drawCircle(thumbCenter, 10, Paint()..color = AppTheme.accentColor);
-    canvas.drawCircle(thumbCenter, 4, Paint()..color = Colors.white);
+    canvas.drawLine(
+      center,
+      thumbCenter,
+      Paint()
+        ..color = AppTheme.primaryDark.withValues(alpha: 0.75)
+        ..strokeWidth = 2.5
+        ..strokeCap = StrokeCap.round,
+    );
+    canvas.drawCircle(center, 5, Paint()..color = AppTheme.primaryDark);
+    canvas.drawCircle(thumbCenter, 10, Paint()..color = Colors.white);
+    canvas.drawCircle(thumbCenter, 7, Paint()..color = AppTheme.accentColor);
 
-    final tickPaint = Paint()
-      ..color = AppTheme.primarySoft.withValues(alpha: 0.55)
-      ..strokeWidth = 2;
-    for (var tick = 0; tick <= 12; tick++) {
-      final angle = _startAngle + _sweepAngle * tick / 12;
+    for (var tick = 0; tick <= 48; tick++) {
+      final major = tick % 4 == 0;
+      final angle = _startAngle + _sweepAngle * tick / 48;
       final inner = Offset(
-        center.dx + (radius + 14) * math.cos(angle),
-        center.dy + (radius + 14) * math.sin(angle),
+        center.dx + (radius + 7) * math.cos(angle),
+        center.dy + (radius + 7) * math.sin(angle),
       );
       final outer = Offset(
-        center.dx + (radius + 18) * math.cos(angle),
-        center.dy + (radius + 18) * math.sin(angle),
+        center.dx + (radius + (major ? 13 : 10)) * math.cos(angle),
+        center.dy + (radius + (major ? 13 : 10)) * math.sin(angle),
       );
-      canvas.drawLine(inner, outer, tickPaint);
+      canvas.drawLine(
+        inner,
+        outer,
+        Paint()
+          ..color = AppTheme.primarySoft.withValues(alpha: major ? 0.7 : 0.35)
+          ..strokeWidth = major ? 1.6 : 1,
+      );
     }
   }
 

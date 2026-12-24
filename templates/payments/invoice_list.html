@@ -1,0 +1,59 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Invoices" %}{% endblock %}
+{% block page_title %}{% trans "Invoices" %}{% endblock %}
+{% block breadcrumb %}{% trans "Finance" %}{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-3 py-3">
+        <div>
+            <h2 class="h6 fw-bold mb-1">{% trans "Invoice register" %}</h2>
+            <div class="small text-muted">{% trans "Invoices are linked to their source transactions." %}</div>
+        </div>
+        <form method="get" class="d-flex flex-wrap gap-2">
+            <input class="form-control form-control-sm" name="search" value="{{ request.GET.search }}" placeholder="{% trans 'Invoice, user or email' %}">
+            <select class="form-select form-select-sm" name="status">
+                <option value="">{% trans "All transaction statuses" %}</option>
+                <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>{% trans "Completed" %}</option>
+                <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>{% trans "Pending" %}</option>
+                <option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>{% trans "Failed" %}</option>
+                <option value="refunded" {% if request.GET.status == 'refunded' %}selected{% endif %}>{% trans "Refunded" %}</option>
+            </select>
+            <button class="btn btn-sm btn-primary" type="submit">{% trans "Filter" %}</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr>
+                <th class="ps-3">{% trans "Invoice" %}</th><th>{% trans "Customer" %}</th>
+                <th>{% trans "Transaction" %}</th><th>{% trans "Amount" %}</th>
+                <th>{% trans "Status" %}</th><th>{% trans "Issued" %}</th><th class="pe-3">{% trans "Document" %}</th>
+            </tr></thead>
+            <tbody>
+                {% for invoice in invoices %}
+                <tr>
+                    <td class="ps-3 fw-semibold">{{ invoice.invoice_number }}</td>
+                    <td>{{ invoice.transaction.user.full_name }}<br><small class="text-muted">{{ invoice.transaction.user.phone }}</small></td>
+                    <td><code>{{ invoice.transaction_id|truncatechars:14 }}</code></td>
+                    <td class="fw-semibold">{{ currency_symbol }}{{ invoice.transaction.amount|floatformat:2 }}</td>
+                    <td><span class="badge {% if invoice.transaction.status == 'completed' %}bg-success{% elif invoice.transaction.status == 'failed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ invoice.transaction.get_status_display }}</span></td>
+                    <td>{{ invoice.created_at|date:"M d, Y H:i" }}</td>
+                    <td class="pe-3">
+                        {% if invoice.pdf_file %}
+                        <a class="btn btn-sm btn-outline-primary" href="{{ invoice.pdf_file.url }}" target="_blank" rel="noopener"><i class="bi bi-download me-1"></i>{% trans "Download" %}</a>
+                        {% else %}
+                        <span class="small text-muted">{% trans "PDF not generated" %}</span>
+                        {% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center py-5 text-muted">{% trans "No invoices match this filter." %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}<div class="card-footer">{% include 'includes/pagination.html' %}</div>{% endif %}
+</div>
+{% endblock %}

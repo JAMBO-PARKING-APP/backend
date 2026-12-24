@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/analytics_service.dart';
+import 'package:parking_user_app/core/api_error_message.dart';
 import 'package:parking_user_app/features/parking/models/reservation_model.dart';
 import 'package:parking_user_app/features/parking/services/reservation_service.dart';
 
@@ -35,7 +36,7 @@ class ReservationProvider with ChangeNotifier {
       await fetchReservations();
       return true;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = apiErrorMessage(error);
       notifyListeners();
       return false;
     }
@@ -47,7 +48,7 @@ class ReservationProvider with ChangeNotifier {
       await fetchReservations();
       return true;
     } catch (error) {
-      _errorMessage = error.toString();
+      _errorMessage = apiErrorMessage(error);
       notifyListeners();
       return false;
     }
@@ -58,6 +59,8 @@ class ReservationProvider with ChangeNotifier {
     required double latitude,
     required double longitude,
   }) async {
+    _errorMessage = null;
+    notifyListeners();
     try {
       await _reservationService.startParkingFromReservation(
         reservationId,
@@ -75,7 +78,7 @@ class ReservationProvider with ChangeNotifier {
         name: 'reservation_started',
         parameters: const {'success': false},
       );
-      _errorMessage = e.toString();
+      _errorMessage = apiErrorMessage(e);
       notifyListeners();
       return false;
     }
@@ -120,7 +123,7 @@ class ReservationProvider with ChangeNotifier {
           'success': false,
         },
       );
-      _errorMessage = e.toString();
+      _errorMessage = apiErrorMessage(e);
       notifyListeners();
       return null;
     }

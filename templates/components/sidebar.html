@@ -3,26 +3,29 @@
 
 <!-- SIDEBAR -->
 <aside class="sidebar" id="sidebar">
-    <div class="sidebar-header">
-        <div class="d-flex align-items-center px-4 py-3">
-            <img src="{% static 'JAMBO.png' %}" alt="JAMBO Logo" class="sidebar-logo me-2"
-                style="height: 40px; width: auto;"
+    <div class="sidebar-brand">
+        <a class="sidebar-brand-link" href="{% url 'dashboard' %}">
+            <img src="{% static 'logo.png' %}" alt="{% trans 'Space Park logo' %}" class="sidebar-logo"
                 onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
             <div style="display:none;" class="sidebar-logo-fallback">
                 <i class="bi bi-car-front-fill text-primary" style="font-size: 1.5rem;"></i>
             </div>
-            <span class="fs-5 fw-bold text-dark logo-text">JAMBO PARK</span>
-        </div>
-        <button class="btn btn-sm sidebar-close-btn d-lg-none" onclick="toggleSidebar()">
+            <span class="brand-name logo-text">Space Park Admin</span>
+        </a>
+        <button class="sidebar-toggle-button d-none d-lg-inline-flex" type="button"
+            onclick="toggleDesktopSidebar()" aria-label="{% trans 'Toggle sidebar width' %}"
+            title="{% trans 'Toggle sidebar width' %}">
+            <i class="bi bi-list"></i>
+        </button>
+        <button class="btn btn-sm sidebar-close-btn d-lg-none" type="button" onclick="toggleSidebar()"
+            aria-label="{% trans 'Close navigation menu' %}">
             <i class="bi bi-x-lg"></i>
         </button>
     </div>
 
-    <div class="sidebar-content h-100 py-3">
-        <div class="nav-section mb-2 px-3">
-            <small class="text-uppercase text-muted fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">{% trans "MAIN" %}</small>
-        </div>
-        <ul class="nav flex-column mb-4 px-2">
+    <nav class="sidebar-nav sidebar-content h-100">
+        <div class="nav-label">{% trans "MAIN" %}</div>
+        <ul class="nav-group list-unstyled">
             <li class="nav-item mb-1">
                 <a class="nav-link d-flex align-items-center {% if request.resolver_match.url_name == 'dashboard' %}active{% endif %}"
                     href="{% url 'dashboard' %}">
@@ -32,15 +35,20 @@
             </li>
         </ul>
 
-        <div class="nav-section mb-2 px-3">
-            <small class="text-uppercase text-muted fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">{% trans "MANAGEMENT" %}</small>
-        </div>
-        <ul class="nav flex-column mb-4 px-2">
+        <div class="nav-label">{% trans "MANAGEMENT" %}</div>
+        <ul class="nav-group list-unstyled">
             <li class="nav-item mb-1">
-                <a class="nav-link d-flex align-items-center {% if 'zone' in request.path %}active{% endif %}"
+                <a class="nav-link d-flex align-items-center {% if 'zone' in request.path and 'zones/map' not in request.path %}active{% endif %}"
                     href="{% url 'zone-list' %}">
                     <i class="bi bi-geo-alt"></i>
                     <span class="ms-3 nav-text">{% trans "Parking Zones" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'zones/map' in request.path %}active{% endif %}"
+                    href="{% url 'zone-map' %}">
+                    <i class="bi bi-map"></i>
+                    <span class="ms-3 nav-text">{% trans "Zone Map" %}</span>
                 </a>
             </li>
             <li class="nav-item mb-1">
@@ -57,12 +65,17 @@
                     <span class="ms-3 nav-text">{% trans "Vehicle Registry" %}</span>
                 </a>
             </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'rewards/loyalty' in request.path %}active{% endif %}"
+                    href="{% url 'loyalty-list' %}">
+                    <i class="bi bi-stars"></i>
+                    <span class="ms-3 nav-text">{% trans "Loyalty Accounts" %}</span>
+                </a>
+            </li>
         </ul>
 
-        <div class="nav-section mb-2 px-3">
-            <small class="text-uppercase text-muted fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">{% trans "OPERATIONS" %}</small>
-        </div>
-        <ul class="nav flex-column mb-4 px-2">
+        <div class="nav-label">{% trans "OPERATIONS" %}</div>
+        <ul class="nav-group list-unstyled">
             <li class="nav-item mb-1">
                 <a class="nav-link d-flex align-items-center {% if 'session' in request.path %}active{% endif %}"
                     href="{% url 'session-list' %}">
@@ -78,26 +91,115 @@
                 </a>
             </li>
             <li class="nav-item mb-1">
-                <a class="nav-link d-flex align-items-center {% if 'payment' in request.path %}active{% endif %}"
-                    href="{% url 'payment-list' %}">
-                    <i class="bi bi-wallet2"></i>
-                    <span class="ms-3 nav-text">{% trans "Payments & Revenue" %}</span>
-                </a>
-            </li>
-            <li class="nav-item mb-1">
                 <a class="nav-link d-flex align-items-center {% if 'violation' in request.path %}active{% endif %}"
                     href="{% url 'violation-list' %}">
                     <i class="bi bi-exclamation-triangle"></i>
                     <span class="ms-3 nav-text">{% trans "Enforcement" %}</span>
                 </a>
             </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'enforcement/officer-status' in request.path %}active{% endif %}"
+                    href="{% url 'officer-status' %}">
+                    <i class="bi bi-person-badge"></i>
+                    <span class="ms-3 nav-text">{% trans "Officer Status" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'enforcement/logs' in request.path %}active{% endif %}"
+                    href="{% url 'officer-logs' %}">
+                    <i class="bi bi-journal-text"></i>
+                    <span class="ms-3 nav-text">{% trans "Officer Activity Logs" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'guest-sessions' in request.path %}active{% endif %}"
+                    href="{% url 'guest-session-list' %}">
+                    <i class="bi bi-person-walking"></i>
+                    <span class="ms-3 nav-text">{% trans "Guest Sessions" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'enforcement/scans' in request.path %}active{% endif %}"
+                    href="{% url 'scan-list' %}">
+                    <i class="bi bi-qr-code-scan"></i>
+                    <span class="ms-3 nav-text">{% trans "QR Scans" %}</span>
+                </a>
+            </li>
         </ul>
 
-        {% if user.role == 'admin' %}
-        <div class="nav-section mb-2 px-3">
-            <small class="text-uppercase text-muted fw-bold" style="font-size: 0.65rem; letter-spacing: 1px;">{% trans "SYSTEM" %}</small>
-        </div>
-        <ul class="nav flex-column mb-4 px-2">
+        <div class="nav-label">{% trans "FINANCE" %}</div>
+        <ul class="nav-group list-unstyled">
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if request.resolver_match.url_name == 'payment-list' %}active{% endif %}"
+                    href="{% url 'payment-list' %}">
+                    <i class="bi bi-credit-card"></i>
+                    <span class="ms-3 nav-text">{% trans "Transactions" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'refund' in request.path %}active{% endif %}"
+                    href="{% url 'refund-list' %}">
+                    <i class="bi bi-arrow-counterclockwise"></i>
+                    <span class="ms-3 nav-text">{% trans "Refunds" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'invoice' in request.path %}active{% endif %}"
+                    href="{% url 'invoice-list' %}">
+                    <i class="bi bi-receipt"></i>
+                    <span class="ms-3 nav-text">{% trans "Invoices" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'wallets' in request.path %}active{% endif %}"
+                    href="{% url 'wallet-transactions' %}">
+                    <i class="bi bi-wallet2"></i>
+                    <span class="ms-3 nav-text">{% trans "Wallet Ledger" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'rewards/transactions' in request.path %}active{% endif %}"
+                    href="{% url 'point-transactions' %}">
+                    <i class="bi bi-stars"></i>
+                    <span class="ms-3 nav-text">{% trans "Loyalty Transactions" %}</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="nav-label">{% trans "SERVICE & REPORTING" %}</div>
+        <ul class="nav-group list-unstyled">
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'notification' in request.path %}active{% endif %}"
+                    href="{% url 'notification-list' %}">
+                    <i class="bi bi-bell"></i>
+                    <span class="ms-3 nav-text">{% trans "Notifications" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'support/chats' in request.path %}active{% endif %}"
+                    href="{% url 'chat-list' %}">
+                    <i class="bi bi-chat-dots"></i>
+                    <span class="ms-3 nav-text">{% trans "Support Inbox" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'reports/revenue' in request.path %}active{% endif %}"
+                    href="{% url 'revenue-report' %}">
+                    <i class="bi bi-graph-up-arrow"></i>
+                    <span class="ms-3 nav-text">{% trans "Revenue Reports" %}</span>
+                </a>
+            </li>
+            <li class="nav-item mb-1">
+                <a class="nav-link d-flex align-items-center {% if 'reports/health' in request.path %}active{% endif %}"
+                    href="{% url 'system-health' %}">
+                    <i class="bi bi-heart-pulse"></i>
+                    <span class="ms-3 nav-text">{% trans "System Health" %}</span>
+                </a>
+            </li>
+        </ul>
+
+        <div class="nav-label">{% trans "SYSTEM" %}</div>
+        <ul class="nav-group list-unstyled">
             <li class="nav-item mb-1">
                 <a class="nav-link d-flex align-items-center {% if 'settings' in request.path %}active{% endif %}"
                     href="{% url 'system-settings' %}">
@@ -106,13 +208,11 @@
                 </a>
             </li>
             <li class="nav-item mb-1">
-                <a class="nav-link d-flex align-items-center {% if 'notification' in request.path %}active{% endif %}"
-                    href="{% url 'notification-list' %}">
-                    <i class="bi bi-bell"></i>
-                    <span class="ms-3 nav-text">{% trans "Notification Log" %}</span>
+                <a class="nav-link d-flex align-items-center" href="{% url 'admin:index' %}">
+                    <i class="bi bi-sliders"></i>
+                    <span class="ms-3 nav-text">{% trans "Administration" %}</span>
                 </a>
             </li>
         </ul>
-        {% endif %}
-    </div>
+    </nav>
 </aside>

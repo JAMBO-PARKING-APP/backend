@@ -63,6 +63,38 @@ abstract class AppLocalizations {
   String get owner;
   String get phone;
   String get noActiveSession;
+  String get activityLogs => 'Activity logs';
+  String get scans => 'Scans';
+  String get activity => 'Activity';
+  String get noScans => 'No scans recorded yet';
+  String get noActionsLogged => 'No activity recorded yet';
+  String get logsLoadFailed => 'Could not load logs';
+  String get noAdditionalDetails => 'No additional details';
+  String get retry => 'Retry';
+  String get parkingSpaces => 'Parking spaces';
+  String get activeSessions => 'Active Sessions';
+  String get noActiveSessionsInZone => 'No active sessions in this zone';
+  String get reserved => 'Reserved';
+  String get unavailable => 'Unavailable';
+  String parkingSlotType(String type) => switch (type.toLowerCase()) {
+    'electric' => 'EV charging',
+    'disabled' => 'Accessible',
+    _ => 'Standard',
+  };
+  String get scanQr => 'SCAN QR';
+  String get searchPlate => 'SEARCH PLATE';
+  String get createGuestSession => 'CREATE SESSION (NON-APP USER)';
+  String get searchVehiclePlate => 'Search Vehicle Plate';
+  String get enterVehiclePlate => 'Enter vehicle plate';
+  String slotState(String status) => switch (status.toLowerCase()) {
+    'available' => available,
+    'occupied' => occupied,
+    'reserved' => reserved,
+    'disabled' => unavailable,
+    _ => status,
+  };
+  String slotOccupancy(int available, int occupied) =>
+      '$available available · $occupied occupied';
 }
 
 class _EnglishLocalizations extends AppLocalizations {
@@ -122,6 +154,33 @@ class _EnglishLocalizations extends AppLocalizations {
   String get phone => 'Phone';
   @override
   String get noActiveSession => 'No Active Session';
+  @override
+  String get parkingSpaces => 'Parking spaces';
+  @override
+  String get activeSessions => 'Active Sessions';
+  @override
+  String get noActiveSessionsInZone => 'No active sessions in this zone';
+  @override
+  String get scanQr => 'SCAN QR';
+  @override
+  String get searchPlate => 'SEARCH PLATE';
+  @override
+  String get createGuestSession => 'CREATE SESSION (NON-APP USER)';
+  @override
+  String get searchVehiclePlate => 'Search Vehicle Plate';
+  @override
+  String get enterVehiclePlate => 'Enter vehicle plate';
+  @override
+  String slotState(String status) => switch (status.toLowerCase()) {
+    'available' => available,
+    'occupied' => occupied,
+    'reserved' => 'Reserved',
+    'disabled' => 'Unavailable',
+    _ => status,
+  };
+  @override
+  String slotOccupancy(int available, int occupied) =>
+      '$available available · $occupied occupied';
 }
 
 class _SwahiliLocalizations extends AppLocalizations {
@@ -359,6 +418,59 @@ class _GermanLocalizations extends AppLocalizations {
   String get phone => 'Telefon';
   @override
   String get noActiveSession => 'Keine aktive Sitzung';
+  @override
+  String get activityLogs => 'Aktivitätsprotokolle';
+  @override
+  String get scans => 'Scans';
+  @override
+  String get activity => 'Aktivität';
+  @override
+  String get noScans => 'Noch keine Scans erfasst';
+  @override
+  String get noActionsLogged => 'Noch keine Aktivitäten erfasst';
+  @override
+  String get logsLoadFailed => 'Protokolle konnten nicht geladen werden';
+  @override
+  String get noAdditionalDetails => 'Keine weiteren Details';
+  @override
+  String get retry => 'Erneut versuchen';
+  @override
+  String get parkingSpaces => 'Parkplätze';
+  @override
+  String get activeSessions => 'Aktive Sitzungen';
+  @override
+  String get noActiveSessionsInZone => 'Keine aktiven Sitzungen in dieser Zone';
+  @override
+  String get reserved => 'Reserviert';
+  @override
+  String get unavailable => 'Nicht verfügbar';
+  @override
+  String parkingSlotType(String type) => switch (type.toLowerCase()) {
+    'electric' => 'E-Laden',
+    'disabled' => 'Barrierefrei',
+    _ => 'Standard',
+  };
+  @override
+  String get scanQr => 'QR-CODE SCANNEN';
+  @override
+  String get searchPlate => 'KENNZEICHEN SUCHEN';
+  @override
+  String get createGuestSession => 'SITZUNG OHNE APP ERSTELLEN';
+  @override
+  String get searchVehiclePlate => 'Kennzeichen suchen';
+  @override
+  String get enterVehiclePlate => 'Kennzeichen eingeben';
+  @override
+  String slotState(String status) => switch (status.toLowerCase()) {
+    'available' => available,
+    'occupied' => occupied,
+    'reserved' => reserved,
+    'disabled' => unavailable,
+    _ => status,
+  };
+  @override
+  String slotOccupancy(int available, int occupied) =>
+      '$available verfügbar · $occupied belegt';
 }
 
 // Arabic Localizations

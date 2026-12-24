@@ -20,6 +20,7 @@ class NotificationProvider extends ChangeNotifier {
     try {
       _notifications = await _service.listNotifications();
     } catch (error) {
+      debugPrint('Failed to load notifications: $error');
       _errorMessage = 'Unable to load notifications: $error';
     } finally {
       _isLoading = false;

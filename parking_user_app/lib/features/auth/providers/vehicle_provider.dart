@@ -21,6 +21,7 @@ class VehicleProvider with ChangeNotifier {
     try {
       _vehicles = await _vehicleService.getVehicles();
     } catch (e) {
+      debugPrint('Failed to load vehicles: $e');
       _errorMessage = e.toString();
     } finally {
       _isLoading = false;
@@ -35,6 +36,7 @@ class VehicleProvider with ChangeNotifier {
       await _vehicleService.deleteVehicle(vehicleId);
       _vehicles.removeWhere((v) => v.id == vehicleId);
     } catch (e) {
+      debugPrint('Failed to delete vehicle: $e');
       _errorMessage = e.toString();
     } finally {
       notifyListeners();
@@ -60,10 +62,10 @@ class VehicleProvider with ChangeNotifier {
       notifyListeners();
       return true;
     } catch (e) {
+      debugPrint('Failed to create vehicle: $e');
       _errorMessage = e.toString();
       notifyListeners();
       return false;
     }
   }
 }
-

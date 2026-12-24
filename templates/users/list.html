@@ -27,9 +27,9 @@
             <div class="col-md-3">
                 <select name="role" class="form-select form-select-sm" onchange="this.form.submit()">
                     <option value="">{% trans "All Roles" %}</option>
-                    <option value="driver" {% if request.GET.role == 'driver' %}selected{% endif %}>{% trans "Driver" %}</option>
-                    <option value="officer" {% if request.GET.role == 'officer' %}selected{% endif %}>{% trans "Officer" %}</option>
-                    <option value="admin" {% if request.GET.role == 'admin' %}selected{% endif %}>{% trans "Admin" %}</option>
+                    {% for role, label in role_choices %}
+                    <option value="{{ role }}" {% if request.GET.role == role %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
                 </select>
             </div>
             <div class="col-md-3">
@@ -70,7 +70,7 @@
                                     {{ user.first_name|first }}{{ user.last_name|first }}
                                 </div>
                                 <div>
-                                    <h6 class="mb-0">{{ user.full_name }}</h6>
+                                    <h6 class="mb-0"><a class="text-decoration-none" href="{% url 'user-detail' user.pk %}">{{ user.full_name }}</a></h6>
                                     {% if user.email %}
                                     <small class="text-muted">{{ user.email }}</small>
                                     {% endif %}
@@ -99,21 +99,25 @@
                             <small class="text-muted">{{ user.created_at|date:"M d, Y" }}</small>
                         </td>
                         <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{% url 'user-edit' user.pk %}" class="btn btn-outline-primary"
-                                    title="{% trans 'Edit' %}">
-                                    <i class="bi bi-pencil"></i>
-                                </a>
-                                <button class="btn btn-outline-info" onclick="viewUserDetails('{{ user.pk }}')"
-                                    title="{% trans 'View' %}">
-                                    <i class="bi bi-eye"></i>
+                            <div class="dropdown">
+                                <button class="row-action-trigger" type="button" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="{% trans 'Actions for' %} {{ user.full_name }}">
+                                    <i class="bi bi-three-dots-vertical"></i>
                                 </button>
+                                <ul class="dropdown-menu dropdown-menu-end row-action-menu">
+                                    <li><a class="dropdown-item" href="{% url 'user-detail' user.pk %}">
+                                        <i class="bi bi-eye"></i>{% trans "View details" %}
+                                    </a></li>
+                                    <li><a class="dropdown-item" href="{% url 'user-edit' user.pk %}">
+                                        <i class="bi bi-pencil"></i>{% trans "Edit account" %}
+                                    </a></li>
+                                </ul>
                             </div>
                         </td>
                     </tr>
                     {% empty %}
                     <tr>
-                        <td colspan="6" class="text-center py-5">
+                        <td colspan="7" class="text-center py-5">
                             <div class="text-muted">
                                 <i class="bi bi-people display-4"></i>
                                 <p class="mt-2">{% trans "No users found" %}</p>
@@ -170,13 +174,4 @@
         font-size: 14px;
     }
 </style>
-{% endblock %}
-
-{% block extra_js %}
-<script>
-    function viewUserDetails(userId) {
-        // TODO: Implement user details modal
-        alert('User details modal coming soon');
-    }
-</script>
 {% endblock %}

@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart' as gmaps;
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart';
 import 'package:latlong2/latlong.dart';
@@ -24,9 +24,11 @@ import 'package:parking_user_app/features/parking/providers/reservation_provider
 import 'package:parking_user_app/features/parking/providers/zone_provider.dart';
 import 'package:parking_user_app/features/parking/screens/session_detail_screen.dart';
 import 'package:parking_user_app/features/parking/screens/zone_detail_screen.dart';
+import 'package:parking_user_app/features/payments/providers/wallet_provider.dart';
 import 'package:parking_user_app/features/payments/screens/wallet_screen.dart';
 import 'package:parking_user_app/features/rewards/screens/rewards_screen.dart';
 import 'package:parking_user_app/features/support/screens/support_screen.dart';
+import 'package:parking_user_app/features/smart_parking/screens/smart_parking_screen.dart';
 import 'package:provider/provider.dart';
 
 class AppShellScreen extends StatefulWidget {
@@ -38,6 +40,7 @@ class AppShellScreen extends StatefulWidget {
 
 class _AppShellScreenState extends State<AppShellScreen> {
   int _selectedIndex = 0;
+  bool _smartParkingMode = true;
 
   @override
   void initState() {
@@ -55,8 +58,23 @@ class _AppShellScreenState extends State<AppShellScreen> {
   Widget build(BuildContext context) {
     final unreadCount = context.watch<NotificationProvider>().unreadCount;
     final l10n = AppLocalizations.of(context);
+    final user = context.watch<AuthProvider>().user;
     final pages = <Widget>[
-      _ExploreTab(onStartParking: _startParking, onLocate: _locateNearbyZones),
+      _smartParkingMode
+          ? SmartParkingScreen(
+              displayName: user?.fullName,
+              email: user?.email,
+              phone: user?.phone,
+              onOpenStandardParking: () =>
+                  setState(() => _smartParkingMode = false),
+            )
+          : _ExploreTab(
+              onStartParking: _startParking,
+              onLocate: _locateNearbyZones,
+              onOpenProfile: () => setState(() => _selectedIndex = 4),
+              onOpenSmartParking: () =>
+                  setState(() => _smartParkingMode = true),
+            ),
       const _SessionsTab(),
       _ReservationsTab(
         onCreate: _createReservation,
@@ -68,24 +86,33 @@ class _AppShellScreenState extends State<AppShellScreen> {
     return Scaffold(
       body: IndexedStack(index: _selectedIndex, children: pages),
       bottomNavigationBar: NavigationBar(
+        labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
         selectedIndex: _selectedIndex,
         onDestinationSelected: (index) =>
             setState(() => _selectedIndex = index),
         destinations: [
           NavigationDestination(
-            icon: Icon(Icons.local_parking_outlined),
-            selectedIcon: Icon(Icons.local_parking_rounded),
-            label: l10n.explore,
+            icon: Icon(
+              _smartParkingMode
+                  ? Icons.electric_car_outlined
+                  : Icons.local_parking_outlined,
+            ),
+            selectedIcon: Icon(
+              _smartParkingMode
+                  ? Icons.electric_car_rounded
+                  : Icons.local_parking_rounded,
+            ),
+            label: _smartParkingMode ? l10n.smartParkingTab : l10n.explore,
           ),
           NavigationDestination(
             icon: Icon(Icons.timer_outlined),
             selectedIcon: Icon(Icons.timer_rounded),
-            label: l10n.sessionsTitle,
+            label: l10n.sessionsTab,
           ),
           NavigationDestination(
             icon: Icon(Icons.event_available_outlined),
             selectedIcon: Icon(Icons.event_available_rounded),
-            label: l10n.reserveParking,
+            label: l10n.reserveTab,
           ),
           NavigationDestination(
             icon: Icon(Icons.account_balance_wallet_outlined),
@@ -111,9 +138,10 @@ class _AppShellScreenState extends State<AppShellScreen> {
     String? slotId,
     double? hourlyRate,
   }) async {
+    final l10n = AppLocalizations.of(context);
     final vehicles = context.read<VehicleProvider>().vehicles;
     if (vehicles.isEmpty) {
-      _showMessage('Add a vehicle to your profile before starting parking.');
+      _showMessage(l10n.vehicleRequiredToStart);
       return;
     }
     final selection = await showDialog<_SessionSelection>(
@@ -123,6 +151,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
         vehicles: vehicles,
         selectedSlotId: slotId,
         hourlyRate: hourlyRate ?? zone.hourlyRate,
+        onManageVehicles: () => setState(() => _selectedIndex = 4),
       ),
     );
     if (selection == null || !mounted) return;
@@ -135,7 +164,8 @@ class _AppShellScreenState extends State<AppShellScreen> {
       _showLocationIssue(location.status);
       return;
     }
-    final success = await context.read<ParkingSessionProvider>().startSession(
+    final sessionProvider = context.read<ParkingSessionProvider>();
+    final success = await sessionProvider.startSession(
       vehicleId: selection.vehicleId,
       zoneId: zone.id,
       slotId: selection.slotId,
@@ -146,14 +176,14 @@ class _AppShellScreenState extends State<AppShellScreen> {
     if (mounted) {
       _showMessage(
         success
-            ? 'Parking session started.'
-            : context.read<ParkingSessionProvider>().errorMessage ??
-                  'Could not start your session.',
+            ? l10n.parkingSessionStarted
+            : sessionProvider.errorMessage ?? l10n.couldNotStartSession,
       );
     }
   }
 
   Future<void> _startReservation(String reservationId) async {
+    final l10n = AppLocalizations.of(context);
     final location = await LocationService().getCurrentPosition(
       requestPermissionIfNeeded: true,
     );
@@ -173,8 +203,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
     if (mounted) {
       _showMessage(
         started
-            ? 'Parking started.'
-            : provider.errorMessage ?? 'Could not start parking.',
+            ? l10n.parkingStarted
+            : context.read<ReservationProvider>().errorMessage ??
+                  l10n.couldNotStartParking,
       );
     }
   }
@@ -187,6 +218,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
   }
 
   Future<void> _createReservation() async {
+    final l10n = AppLocalizations.of(context);
     final zones = context
         .read<ZoneProvider>()
         .zones
@@ -194,11 +226,11 @@ class _AppShellScreenState extends State<AppShellScreen> {
         .toList(growable: false);
     final vehicles = context.read<VehicleProvider>().vehicles;
     if (vehicles.isEmpty) {
-      _showMessage('Add a vehicle to your profile before reserving parking.');
+      _showMessage(l10n.vehicleRequiredToReserve);
       return;
     }
     if (zones.isEmpty) {
-      _showMessage(AppLocalizations.of(context).reservationUnavailable);
+      _showMessage(l10n.reservationUnavailable);
       return;
     }
     final selection = await showDialog<_ReservationSelection>(
@@ -221,13 +253,9 @@ class _AppShellScreenState extends State<AppShellScreen> {
         );
     if (!mounted) return;
     if (reservation == null) {
-      _showMessage(
-        context.read<ReservationProvider>().errorMessage ??
-            'Could not create your reservation.',
-      );
+      _showMessage(l10n.couldNotCreateReservation);
       return;
     }
-    final l10n = AppLocalizations.of(context);
     final confirmed = reservation.status == 'confirmed';
     await showDialog<void>(
       context: context,
@@ -245,13 +273,13 @@ class _AppShellScreenState extends State<AppShellScreen> {
           '${reservation.zoneName}\n'
           '${DateFormat('EEE, d MMM · h:mm a', Localizations.localeOf(context).toLanguageTag()).format(reservation.startTime.toLocal())}\n'
           '${formatZoneCurrency(context, amount: reservation.cost, currencyCode: reservation.currencyCode, currencySymbol: reservation.currencySymbol)}\n\n'
-          '${confirmed ? l10n.reservationConfirmationSent : 'We will notify you when it is confirmed.'}',
+          '${confirmed ? l10n.reservationConfirmationSent : l10n.reservationWaitMessage}',
           textAlign: TextAlign.center,
         ),
         actions: [
           FilledButton(
             onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Done'),
+            child: Text(l10n.done),
           ),
         ],
       ),
@@ -265,6 +293,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
   }
 
   void _showLocationIssue(LocationAccessStatus status) {
+    final l10n = AppLocalizations.of(context);
     late final String message;
     String? actionLabel;
     VoidCallback? openSettings;
@@ -272,19 +301,19 @@ class _AppShellScreenState extends State<AppShellScreen> {
       case LocationAccessStatus.available:
         return;
       case LocationAccessStatus.servicesDisabled:
-        message = 'Turn on device location to start this parking session.';
-        actionLabel = 'Location settings';
+        message = l10n.locationServicesDisabled;
+        actionLabel = l10n.locationSettings;
         openSettings = () => unawaited(Geolocator.openLocationSettings());
       case LocationAccessStatus.permissionDenied:
-        message = 'Location access is needed to start a parking session.';
-        actionLabel = 'App settings';
+        message = l10n.locationPermissionDenied;
+        actionLabel = l10n.appSettings;
         openSettings = () => unawaited(Geolocator.openAppSettings());
       case LocationAccessStatus.permissionDeniedForever:
-        message = 'Allow location in app settings to start a parking session.';
-        actionLabel = 'App settings';
+        message = l10n.locationPermissionDenied;
+        actionLabel = l10n.appSettings;
         openSettings = () => unawaited(Geolocator.openAppSettings());
       case LocationAccessStatus.unavailable:
-        message = 'Could not get your location. Check your signal and retry.';
+        message = l10n.locationFixUnavailable;
     }
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
@@ -305,11 +334,18 @@ bool _hasCoordinates(Zone zone) =>
     (zone.latitude != 0 || zone.longitude != 0);
 
 class _ExploreTab extends StatefulWidget {
-  const _ExploreTab({required this.onStartParking, required this.onLocate});
+  const _ExploreTab({
+    required this.onStartParking,
+    required this.onLocate,
+    required this.onOpenProfile,
+    required this.onOpenSmartParking,
+  });
 
   final Future<void> Function(Zone zone, {String? slotId, double? hourlyRate})
   onStartParking;
   final Future<void> Function() onLocate;
+  final VoidCallback onOpenProfile;
+  final VoidCallback onOpenSmartParking;
 
   @override
   State<_ExploreTab> createState() => _ExploreTabState();
@@ -362,18 +398,15 @@ class _ExploreTabState extends State<_ExploreTab> {
       });
       if (results.isEmpty) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('No parking zones match "$query".')),
+          SnackBar(
+            content: Text(AppLocalizations.of(context).noZonesMatch(query)),
+          ),
         );
       }
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            provider.searchErrorMessage ??
-                'Could not search parking zones: $error',
-          ),
-        ),
+        SnackBar(content: Text(AppLocalizations.of(context).searchFailed)),
       );
     } finally {
       if (mounted) setState(() => _isSearching = false);
@@ -400,288 +433,570 @@ class _ExploreTabState extends State<_ExploreTab> {
     final user = context.watch<AuthProvider>().user;
     final sessions = context.watch<ParkingSessionProvider>().activeSessions;
     return Scaffold(
-      appBar: AppBar(
-        title: Text('Hi, ${user?.firstName ?? 'there'}'),
-        actions: [
-          IconButton(
-            tooltip: 'Rewards',
-            onPressed: () => Navigator.of(
-              context,
-            ).push(MaterialPageRoute(builder: (_) => const RewardsScreen())),
-            icon: const Icon(Icons.stars_rounded),
-          ),
-          Consumer<NotificationProvider>(
-            builder: (context, notifications, _) => IconButton(
-              tooltip: 'Notifications',
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const NotificationScreen()),
-              ),
-              icon: Badge(
-                isLabelVisible: notifications.unreadCount > 0,
-                label: Text('${notifications.unreadCount}'),
-                child: const Icon(Icons.notifications_outlined),
-              ),
+      appBar: _view == _ExploreView.map
+          ? null
+          : AppBar(
+              title: Text(l10n.greeting(user?.firstName ?? l10n.userFallback)),
+              actions: [
+                IconButton(
+                  tooltip: l10n.rewardsTitle,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const RewardsScreen()),
+                  ),
+                  icon: const Icon(Icons.stars_rounded),
+                ),
+                Consumer<NotificationProvider>(
+                  builder: (context, notifications, _) => IconButton(
+                    tooltip: l10n.notifications,
+                    onPressed: () => Navigator.of(context).push(
+                      MaterialPageRoute(
+                        builder: (_) => const NotificationScreen(),
+                      ),
+                    ),
+                    icon: Badge(
+                      isLabelVisible: notifications.unreadCount > 0,
+                      label: Text('${notifications.unreadCount}'),
+                      child: const Icon(Icons.notifications_outlined),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  tooltip: l10n.helpAndSupport,
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute(builder: (_) => const SupportScreen()),
+                  ),
+                  icon: const Icon(Icons.help_outline_rounded),
+                ),
+                IconButton(
+                  tooltip: l10n.refresh,
+                  onPressed: zones.fetchZones,
+                  icon: const Icon(Icons.refresh_rounded),
+                ),
+                IconButton(
+                  tooltip: l10n.smartParking,
+                  onPressed: widget.onOpenSmartParking,
+                  icon: const Icon(Icons.electric_car_rounded),
+                ),
+              ],
             ),
-          ),
-          IconButton(
-            tooltip: 'Help',
-            onPressed: () => Navigator.of(
+      extendBodyBehindAppBar: _view == _ExploreView.map,
+      body: _view == _ExploreView.map
+          ? _buildMapCanvas(
               context,
-            ).push(MaterialPageRoute(builder: (_) => const SupportScreen())),
-            icon: const Icon(Icons.help_outline_rounded),
-          ),
-          IconButton(
-            tooltip: 'Refresh zones',
-            onPressed: zones.fetchZones,
-            icon: const Icon(Icons.refresh_rounded),
-          ),
-        ],
-      ),
-      body: RefreshIndicator(
-        onRefresh: zones.fetchZones,
-        child: ListView(
-          padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
-          children: [
-            Container(
-              padding: const EdgeInsets.all(22),
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(28),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    AppTheme.primaryDark,
-                    AppTheme.primaryColor,
-                    Color(0xFF2876A6),
+              zones: zones,
+              visibleZones: visibleZones,
+              sessions: sessions,
+            )
+          : RefreshIndicator(
+              onRefresh: zones.fetchZones,
+              child: ListView(
+                padding: const EdgeInsets.fromLTRB(18, 8, 18, 28),
+                children: [
+                  if (sessions.isNotEmpty) ...[
+                    _ActiveSessionCard(session: sessions.first),
+                    const SizedBox(height: 18),
                   ],
-                ),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppTheme.primaryDark.withValues(alpha: 0.18),
-                    blurRadius: 22,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'PARK SMARTER',
-                          style: Theme.of(context).textTheme.labelSmall
-                              ?.copyWith(
-                                color: AppTheme.accentSoft,
-                                fontWeight: FontWeight.w900,
-                                letterSpacing: 1.4,
-                              ),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.findParking,
+                          style: Theme.of(context).textTheme.titleLarge
+                              ?.copyWith(fontWeight: FontWeight.w800),
                         ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'Your next spot\nis closer.',
-                          style: Theme.of(context).textTheme.headlineMedium
-                              ?.copyWith(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                height: 1.08,
-                              ),
-                        ),
-                        const SizedBox(height: 10),
-                        Text(
-                          '${zones.zones.length} parking zones ready to explore',
-                          style: const TextStyle(
-                            color: Colors.white70,
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: [
-                            _HeroMetric(
-                              icon: Icons.local_parking_rounded,
-                              label: '${zones.zones.length} zones',
-                            ),
-                            _HeroMetric(
-                              icon: Icons.timer_rounded,
-                              label:
-                                  '${sessions.length} active ${sessions.length == 1 ? 'session' : 'sessions'}',
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    width: 58,
-                    height: 58,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.22),
                       ),
-                    ),
-                    child: const Icon(
-                      Icons.directions_car_filled_rounded,
-                      color: Colors.white,
-                      size: 30,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (sessions.isNotEmpty) ...[
-              const SizedBox(height: 16),
-              _ActiveSessionCard(session: sessions.first),
-            ],
-            const SizedBox(height: 26),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l10n.findParking,
-                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                TextButton.icon(
-                  onPressed: _isLocating ? null : _locate,
-                  icon: _isLocating
-                      ? const SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        )
-                      : const Icon(Icons.my_location_rounded, size: 18),
-                  label: Text(_isLocating ? l10n.locating : l10n.myLocation),
-                ),
-              ],
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _searchController,
-              textInputAction: TextInputAction.search,
-              onSubmitted: (_) => _searchZones(zones),
-              decoration: InputDecoration(
-                hintText: l10n.searchZonesHint,
-                prefixIcon: const Icon(Icons.search_rounded),
-                suffixIcon: _isSearching
-                    ? const Padding(
-                        padding: EdgeInsets.all(14),
-                        child: SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
+                      TextButton.icon(
+                        onPressed: _isLocating ? null : _locate,
+                        icon: _isLocating
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              )
+                            : const Icon(Icons.my_location_rounded, size: 18),
+                        label: Text(
+                          _isLocating ? l10n.locating : l10n.myLocation,
                         ),
-                      )
-                    : IconButton(
-                        tooltip: 'Search',
-                        onPressed: () => _searchZones(zones),
-                        icon: const Icon(Icons.arrow_forward_rounded),
                       ),
-              ),
-            ),
-            const SizedBox(height: 10),
-            SegmentedButton<_ExploreView>(
-              segments: [
-                ButtonSegment(
-                  value: _ExploreView.map,
-                  label: Text(l10n.map),
-                  icon: Icon(Icons.map_outlined),
-                ),
-                ButtonSegment(
-                  value: _ExploreView.list,
-                  label: Text(l10n.list),
-                  icon: Icon(Icons.view_list_rounded),
-                ),
-              ],
-              selected: {_view},
-              onSelectionChanged: (selection) =>
-                  setState(() => _view = selection.first),
-            ),
-            const SizedBox(height: 14),
-            if (_view == _ExploreView.map)
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _NearbyParkingMap(
-                    zones: visibleZones,
-                    userLocation: zones.userLocation,
-                    searchCenter: _mapCenter,
-                    onSelectZone: _openZoneDetails,
+                    ],
                   ),
-                  const SizedBox(height: 7),
-                  Text(
-                    zones.userLocation == null && _mapCenter == null
-                        ? 'Tap a pin to choose parking. Turn on location to see distances.'
-                        : 'Approximate straight-line distances. Tap a pin to choose parking.',
-                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppTheme.textSecondary,
-                    ),
+                  const SizedBox(height: 10),
+                  _buildSearchField(zones, l10n),
+                  const SizedBox(height: 12),
+                  SegmentedButton<_ExploreView>(
+                    segments: [
+                      ButtonSegment(
+                        value: _ExploreView.map,
+                        label: Text(l10n.map),
+                        icon: const Icon(Icons.map_outlined),
+                      ),
+                      ButtonSegment(
+                        value: _ExploreView.list,
+                        label: Text(l10n.list),
+                        icon: const Icon(Icons.view_list_rounded),
+                      ),
+                    ],
+                    selected: {_view},
+                    onSelectionChanged: (selection) =>
+                        setState(() => _view = selection.first),
                   ),
+                  const SizedBox(height: 16),
+                  _buildZoneResults(context, zones, visibleZones),
                 ],
               ),
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    zones.searchResults != null
-                        ? 'Search results'
-                        : zones.userLocation == null
-                        ? l10n.parkingZones
-                        : l10n.nearestParking,
-                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                Text(
-                  '${visibleZones.length} found',
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: AppTheme.textSecondary,
-                    fontWeight: FontWeight.w700,
-                  ),
-                ),
-              ],
             ),
-            const SizedBox(height: 10),
-            if (zones.isLoading && visibleZones.isEmpty)
-              const Padding(
-                padding: EdgeInsets.all(32),
-                child: Center(child: CircularProgressIndicator()),
-              )
-            else if (zones.errorMessage != null && visibleZones.isEmpty)
-              _EmptyState(
-                icon: Icons.wifi_off_rounded,
-                title: 'Could not load parking zones',
-                message: zones.errorMessage!,
-              )
-            else if (visibleZones.isEmpty)
-              const _EmptyState(
-                icon: Icons.location_off_outlined,
-                title: 'No parking zones found',
-                message: 'Pull down to retry, or check back later.',
-              )
-            else
-              ...visibleZones.map(
-                (zone) => _ParkingZoneCard(
-                  zone: zone,
-                  onOpenDetails: () => unawaited(_openZoneDetails(zone)),
-                ),
-              ),
-          ],
-        ),
-      ),
     );
   }
+
+  Widget _buildMapCanvas(
+    BuildContext context, {
+    required ZoneProvider zones,
+    required List<Zone> visibleZones,
+    required List<ParkingSession> sessions,
+  }) {
+    final topInset = MediaQuery.paddingOf(context).top;
+    final l10n = AppLocalizations.of(context);
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        _NearbyParkingMap(
+          zones: visibleZones,
+          userLocation: zones.userLocation,
+          searchCenter: _mapCenter,
+          onSelectZone: _openZoneDetails,
+          fullScreen: true,
+        ),
+        Positioned(
+          top: topInset + 10,
+          left: 16,
+          right: 16,
+          child: Row(
+            children: [
+              Container(
+                width: 46,
+                height: 46,
+                decoration: BoxDecoration(
+                  color: AppTheme.primaryDark,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x22000000),
+                      blurRadius: 14,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.local_parking_rounded,
+                  color: Colors.white,
+                  size: 25,
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: _buildSearchField(zones, AppLocalizations.of(context)),
+              ),
+              const SizedBox(width: 8),
+              Consumer<NotificationProvider>(
+                builder: (context, notifications, _) => Material(
+                  color: Colors.white,
+                  elevation: 8,
+                  shadowColor: Colors.black.withValues(alpha: 0.14),
+                  shape: const CircleBorder(),
+                  child: PopupMenuButton<String>(
+                    tooltip: l10n.more,
+                    onSelected: (action) {
+                      switch (action) {
+                        case 'profile':
+                          widget.onOpenProfile();
+                          break;
+                        case 'notifications':
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const NotificationScreen(),
+                            ),
+                          );
+                          break;
+                        case 'rewards':
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const RewardsScreen(),
+                            ),
+                          );
+                          break;
+                        case 'help':
+                          Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (_) => const SupportScreen(),
+                            ),
+                          );
+                          break;
+                        case 'refresh':
+                          zones.fetchZones();
+                          break;
+                        case 'smartParking':
+                          widget.onOpenSmartParking();
+                          break;
+                      }
+                    },
+                    itemBuilder: (context) => [
+                      PopupMenuItem(
+                        value: 'profile',
+                        child: ListTile(
+                          leading: const Icon(Icons.person_outline_rounded),
+                          title: Text(l10n.account),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'notifications',
+                        child: ListTile(
+                          leading: const Icon(Icons.notifications_outlined),
+                          title: Text(l10n.notifications),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'rewards',
+                        child: ListTile(
+                          leading: const Icon(Icons.stars_rounded),
+                          title: Text(l10n.rewardsTitle),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'help',
+                        child: ListTile(
+                          leading: const Icon(Icons.help_outline_rounded),
+                          title: Text(l10n.helpAndSupport),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'refresh',
+                        child: ListTile(
+                          leading: const Icon(Icons.refresh_rounded),
+                          title: Text(l10n.refresh),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                      PopupMenuItem(
+                        value: 'smartParking',
+                        child: ListTile(
+                          leading: const Icon(Icons.electric_car_rounded),
+                          title: Text(l10n.smartParking),
+                          contentPadding: EdgeInsets.zero,
+                        ),
+                      ),
+                    ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(11),
+                      child: Badge(
+                        isLabelVisible: notifications.unreadCount > 0,
+                        child: const Icon(
+                          Icons.more_horiz_rounded,
+                          color: AppTheme.primaryDark,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Positioned(
+          right: 16,
+          bottom: 208,
+          child: Column(
+            children: [
+              _MapCircleButton(
+                tooltip: l10n.myLocation,
+                icon: _isLocating
+                    ? Icons.hourglass_top_rounded
+                    : Icons.my_location_rounded,
+                onPressed: _isLocating ? null : _locate,
+              ),
+              const SizedBox(height: 10),
+              _MapCircleButton(
+                tooltip: l10n.refresh,
+                icon: Icons.refresh_rounded,
+                onPressed: zones.fetchZones,
+              ),
+            ],
+          ),
+        ),
+        DraggableScrollableSheet(
+          initialChildSize: 0.34,
+          minChildSize: 0.20,
+          maxChildSize: 0.82,
+          snap: true,
+          snapSizes: const [0.34, 0.82],
+          builder: (context, scrollController) => Material(
+            color: AppTheme.backgroundColor,
+            elevation: 18,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
+            clipBehavior: Clip.antiAlias,
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.fromLTRB(18, 10, 18, 18),
+              children: [
+                Center(
+                  child: Container(
+                    width: 38,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: AppTheme.borderColor,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 13),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            l10n.findParking,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Theme.of(context).textTheme.titleLarge
+                                ?.copyWith(fontWeight: FontWeight.w800),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            zones.searchResults == null
+                                ? zones.userLocation == null
+                                      ? l10n.mapNearbyHint
+                                      : l10n.nearestParking
+                                : l10n.mapMatchingZones,
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppTheme.primaryColor.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(20),
+                      ),
+                      child: Text(
+                        '${visibleZones.length} ${l10n.parkingZones.toLowerCase()}',
+                        style: const TextStyle(
+                          color: AppTheme.primaryDark,
+                          fontWeight: FontWeight.w800,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                if (sessions.isNotEmpty) ...[
+                  const SizedBox(height: 12),
+                  _ActiveSessionCard(session: sessions.first),
+                ],
+                const SizedBox(height: 13),
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        zones.searchResults != null
+                            ? l10n.mapSearchResults
+                            : zones.userLocation == null
+                            ? l10n.mapAvailableParking
+                            : l10n.nearestParking,
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    TextButton(
+                      onPressed: () =>
+                          setState(() => _view = _ExploreView.list),
+                      child: Text(l10n.mapListView),
+                    ),
+                  ],
+                ),
+                if (zones.isLoading && visibleZones.isEmpty)
+                  const _ZoneLoadingCard()
+                else if (zones.errorMessage != null && visibleZones.isEmpty)
+                  _EmptyState(
+                    icon: Icons.wifi_off_rounded,
+                    title: l10n.couldNotLoadParkingZones,
+                    message: l10n.pullToRetry,
+                  )
+                else if (visibleZones.isEmpty)
+                  _EmptyState(
+                    icon: Icons.location_off_outlined,
+                    title: l10n.noParkingZones,
+                    message: zones.searchResults == null
+                        ? l10n.mapNearbyHint
+                        : l10n.mapMatchingZones,
+                    action: zones.searchResults == null
+                        ? null
+                        : FilledButton.tonal(
+                            onPressed: () {
+                              _searchController.clear();
+                              zones.clearSearch();
+                              setState(() => _mapCenter = null);
+                            },
+                            child: Text(l10n.mapShowAllZones),
+                          ),
+                  )
+                else
+                  ...visibleZones
+                      .take(12)
+                      .map(
+                        (zone) => _ParkingZoneCard(
+                          zone: zone,
+                          onOpenDetails: () =>
+                              unawaited(_openZoneDetails(zone)),
+                        ),
+                      ),
+                if (zones.searchResults == null && zones.userLocation == null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      l10n.mapDistanceHint,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildSearchField(ZoneProvider zones, AppLocalizations l10n) =>
+      Material(
+        color: Colors.white,
+        elevation: 8,
+        shadowColor: Colors.black.withValues(alpha: 0.14),
+        borderRadius: BorderRadius.circular(17),
+        child: TextField(
+          controller: _searchController,
+          onChanged: (_) => setState(() {}),
+          textInputAction: TextInputAction.search,
+          onSubmitted: (_) => _searchZones(zones),
+          decoration: InputDecoration(
+            hintText: l10n.searchZonesHint,
+            prefixIcon: const Icon(Icons.search_rounded),
+            suffixIcon: _isSearching
+                ? const Padding(
+                    padding: EdgeInsets.all(14),
+                    child: SizedBox(
+                      width: 18,
+                      height: 18,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : _searchController.text.isNotEmpty
+                ? IconButton(
+                    tooltip: l10n.clearSearch,
+                    onPressed: () {
+                      _searchController.clear();
+                      zones.clearSearch();
+                      setState(() => _mapCenter = null);
+                    },
+                    icon: const Icon(Icons.close_rounded),
+                  )
+                : IconButton(
+                    tooltip: l10n.searchParking,
+                    onPressed: () => _searchZones(zones),
+                    icon: const Icon(Icons.arrow_forward_rounded),
+                  ),
+            filled: true,
+            fillColor: Colors.white,
+            contentPadding: const EdgeInsets.symmetric(vertical: 12),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(17),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(17),
+              borderSide: BorderSide.none,
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(17),
+              borderSide: const BorderSide(
+                color: AppTheme.primaryColor,
+                width: 1.5,
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _buildZoneResults(
+    BuildContext context,
+    ZoneProvider zones,
+    List<Zone> visibleZones,
+  ) {
+    final l10n = AppLocalizations.of(context);
+    if (zones.isLoading && visibleZones.isEmpty) {
+      return const _ZoneLoadingCard();
+    }
+    if (zones.errorMessage != null && visibleZones.isEmpty) {
+      return _EmptyState(
+        icon: Icons.wifi_off_rounded,
+        title: l10n.couldNotLoadParkingZones,
+        message: l10n.pullToRetry,
+      );
+    }
+    if (visibleZones.isEmpty) {
+      return _EmptyState(
+        icon: Icons.location_off_outlined,
+        title: l10n.noParkingZonesFound,
+        message: l10n.pullToRetry,
+      );
+    }
+    return Column(
+      children: visibleZones
+          .map(
+            (zone) => _ParkingZoneCard(
+              zone: zone,
+              onOpenDetails: () => unawaited(_openZoneDetails(zone)),
+            ),
+          )
+          .toList(growable: false),
+    );
+  }
+}
+
+class _MapCircleButton extends StatelessWidget {
+  const _MapCircleButton({
+    required this.tooltip,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String tooltip;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.white,
+    elevation: 8,
+    shadowColor: Colors.black.withValues(alpha: 0.14),
+    shape: const CircleBorder(),
+    child: IconButton(
+      tooltip: tooltip,
+      onPressed: onPressed,
+      icon: Icon(icon, color: AppTheme.primaryDark),
+    ),
+  );
 }
 
 class _NearbyParkingMap extends StatelessWidget {
@@ -690,33 +1005,45 @@ class _NearbyParkingMap extends StatelessWidget {
     required this.userLocation,
     required this.searchCenter,
     required this.onSelectZone,
+    this.fullScreen = false,
   });
 
   final List<Zone> zones;
   final LatLng? userLocation;
   final LatLng? searchCenter;
   final Future<void> Function(Zone) onSelectZone;
+  final bool fullScreen;
 
   @override
   Widget build(BuildContext context) {
     final mappableZones = zones.where(_hasCoordinates).toList();
     if (mappableZones.isEmpty && userLocation == null) {
       return Container(
-        height: 250,
+        height: fullScreen ? double.infinity : 250,
+        width: double.infinity,
         alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: const Color(0xFFEAF1F5),
-          borderRadius: BorderRadius.circular(24),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [Color(0xFFEAF1F5), Color(0xFFDCE9EF)],
+          ),
         ),
-        child: const Padding(
+        child: Padding(
           padding: EdgeInsets.all(24),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(Icons.map_outlined, size: 40, color: AppTheme.primarySoft),
-              SizedBox(height: 10),
+              const Icon(
+                Icons.map_outlined,
+                size: 40,
+                color: AppTheme.primarySoft,
+              ),
+              const SizedBox(height: 10),
               Text(
-                'Map locations are not available for these zones yet.',
+                fullScreen
+                    ? AppLocalizations.of(context).zonePinsRequireLocation
+                    : AppLocalizations.of(context).mapLocationsUnavailable,
                 textAlign: TextAlign.center,
               ),
             ],
@@ -729,113 +1056,65 @@ class _NearbyParkingMap extends StatelessWidget {
         searchCenter ??
         userLocation ??
         LatLng(mappableZones.first.latitude, mappableZones.first.longitude);
-    final markers = <Marker>[
+    final markers = <gmaps.Marker>{
       for (final zone in mappableZones)
-        Marker(
-          point: LatLng(zone.latitude, zone.longitude),
-          width: 76,
-          height: 62,
-          alignment: Alignment.topCenter,
-          child: GestureDetector(
-            onTap: () => unawaited(onSelectZone(zone)),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12),
-                    boxShadow: const [
-                      BoxShadow(color: Color(0x22000000), blurRadius: 6),
-                    ],
-                  ),
-                  child: Text(
-                    zone.distanceKm == null
-                        ? '${zone.availableSlots} free'
-                        : '~ ${zone.distanceKm!.toStringAsFixed(1)} km',
-                    style: const TextStyle(
-                      color: AppTheme.primaryDark,
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                ),
-                const Icon(
-                  Icons.location_on_rounded,
-                  color: AppTheme.accentColor,
-                  size: 34,
-                ),
-              ],
-            ),
+        gmaps.Marker(
+          markerId: gmaps.MarkerId(zone.id),
+          position: gmaps.LatLng(zone.latitude, zone.longitude),
+          icon: gmaps.BitmapDescriptor.defaultMarkerWithHue(
+            gmaps.BitmapDescriptor.hueAzure,
           ),
+          infoWindow: gmaps.InfoWindow(
+            title: zone.name,
+            snippet: zone.distanceKm == null
+                ? '${zone.availableSlots} free'
+                : '~ ${zone.distanceKm!.toStringAsFixed(1)} km',
+          ),
+          onTap: () => unawaited(onSelectZone(zone)),
         ),
       if (userLocation != null)
-        Marker(
-          point: userLocation!,
-          width: 34,
-          height: 34,
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppTheme.primaryColor,
-              shape: BoxShape.circle,
-              border: Border.all(color: Colors.white, width: 3),
-              boxShadow: const [
-                BoxShadow(color: Color(0x33000000), blurRadius: 8),
-              ],
-            ),
-            child: const Icon(
-              Icons.my_location_rounded,
-              color: Colors.white,
-              size: 16,
-            ),
+        gmaps.Marker(
+          markerId: const gmaps.MarkerId('user-location'),
+          position: gmaps.LatLng(
+            userLocation!.latitude,
+            userLocation!.longitude,
+          ),
+          icon: gmaps.BitmapDescriptor.defaultMarkerWithHue(
+            gmaps.BitmapDescriptor.hueBlue,
+          ),
+          infoWindow: gmaps.InfoWindow(
+            title: AppLocalizations.of(context).myLocation,
           ),
         ),
-    ];
+    };
 
+    final map = gmaps.GoogleMap(
+      key: ValueKey('${center.latitude},${center.longitude}'),
+      initialCameraPosition: gmaps.CameraPosition(
+        target: gmaps.LatLng(center.latitude, center.longitude),
+        zoom: userLocation == null ? 13 : 14,
+      ),
+      minMaxZoomPreference: const gmaps.MinMaxZoomPreference(3, 18),
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      mapToolbarEnabled: false,
+      circles: {
+        for (final zone in mappableZones)
+          gmaps.Circle(
+            circleId: gmaps.CircleId(zone.id),
+            center: gmaps.LatLng(zone.latitude, zone.longitude),
+            radius: zone.radiusMeters.toDouble(),
+            fillColor: AppTheme.primaryColor.withValues(alpha: 0.18),
+            strokeColor: AppTheme.primaryColor.withValues(alpha: 0.8),
+            strokeWidth: 2,
+          ),
+      },
+      markers: markers,
+    );
+    if (fullScreen) return map;
     return ClipRRect(
       borderRadius: BorderRadius.circular(24),
-      child: SizedBox(
-        height: 270,
-        child: FlutterMap(
-          key: ValueKey('${center.latitude},${center.longitude}'),
-          options: MapOptions(
-            initialCenter: center,
-            initialZoom: userLocation == null ? 13 : 14,
-            minZoom: 3,
-            maxZoom: 18,
-          ),
-          children: [
-            TileLayer(
-              urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-              userAgentPackageName: 'com.example.parking_user_app',
-              maxNativeZoom: 19,
-            ),
-            CircleLayer(
-              circles: [
-                for (final zone in mappableZones)
-                  CircleMarker(
-                    point: LatLng(zone.latitude, zone.longitude),
-                    radius: zone.radiusMeters.toDouble(),
-                    useRadiusInMeter: true,
-                    color: AppTheme.primaryColor.withValues(alpha: 0.18),
-                    borderColor: AppTheme.primaryColor.withValues(alpha: 0.8),
-                    borderStrokeWidth: 2,
-                  ),
-              ],
-            ),
-            MarkerLayer(markers: markers),
-            const RichAttributionWidget(
-              attributions: [
-                TextSourceAttribution('OpenStreetMap contributors'),
-              ],
-            ),
-          ],
-        ),
-      ),
+      child: SizedBox(height: 270, child: map),
     );
   }
 }
@@ -881,6 +1160,7 @@ class _ParkingZoneCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasSpaces = zone.availableSlots > 0;
+    final l10n = AppLocalizations.of(context);
     return Card(
       margin: const EdgeInsets.only(bottom: 12),
       child: Padding(
@@ -922,8 +1202,8 @@ class _ParkingZoneCard extends StatelessWidget {
                       const SizedBox(height: 4),
                       Text(
                         zone.code.isEmpty
-                            ? 'Parking zone'
-                            : 'ZONE ${zone.code}',
+                            ? l10n.parkingZones
+                            : '${l10n.zoneCode} ${zone.code}',
                         style: Theme.of(context).textTheme.labelSmall?.copyWith(
                           color: AppTheme.textSecondary,
                           fontWeight: FontWeight.w700,
@@ -945,7 +1225,9 @@ class _ParkingZoneCard extends StatelessWidget {
                     borderRadius: BorderRadius.circular(18),
                   ),
                   child: Text(
-                    hasSpaces ? '${zone.availableSlots} free' : 'Full',
+                    hasSpaces
+                        ? l10n.freeSpaces(zone.availableSlots)
+                        : l10n.full,
                     style: TextStyle(
                       color: hasSpaces
                           ? AppTheme.successColor
@@ -984,7 +1266,7 @@ class _ParkingZoneCard extends StatelessWidget {
                       const SizedBox(width: 6),
                       Text(
                         zone.distanceKm == null
-                            ? 'Distance unavailable'
+                            ? l10n.distanceUnavailable
                             : '~ ${zone.distanceKm!.toStringAsFixed(1)} km',
                         style: TextStyle(
                           color: zone.distanceKm == null
@@ -1000,7 +1282,7 @@ class _ParkingZoneCard extends StatelessWidget {
                 const SizedBox(width: 9),
                 Expanded(
                   child: Text(
-                    '${zone.totalSlots} total spaces',
+                    l10n.totalSpaces(zone.totalSlots),
                     style: Theme.of(context).textTheme.bodySmall?.copyWith(
                       color: AppTheme.textSecondary,
                       fontWeight: FontWeight.w600,
@@ -1010,7 +1292,7 @@ class _ParkingZoneCard extends StatelessWidget {
                 Text(
                   zone.hourlyRate > 0
                       ? '${formatZoneCurrency(context, amount: zone.hourlyRate, currencyCode: zone.currencyCode, currencySymbol: zone.currencySymbol)}/hr'
-                      : 'Rate at checkout',
+                      : l10n.rateAtCheckout,
                   style: Theme.of(context).textTheme.labelMedium?.copyWith(
                     color: AppTheme.textPrimary,
                     fontWeight: FontWeight.w800,
@@ -1024,7 +1306,7 @@ class _ParkingZoneCard extends StatelessWidget {
               child: FilledButton.icon(
                 onPressed: onOpenDetails,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
-                label: const Text('View parking details'),
+                label: Text(l10n.viewParkingDetails),
               ),
             ),
           ],
@@ -1141,9 +1423,8 @@ class _ReservationsTab extends StatelessWidget {
                           SnackBar(
                             content: Text(
                               paid
-                                  ? 'Reservation paid and confirmed.'
-                                  : provider.errorMessage ??
-                                        'Could not confirm reservation payment.',
+                                  ? l10n.reservationPaidConfirmed
+                                  : l10n.couldNotConfirmReservationPayment,
                             ),
                           ),
                         );
@@ -1158,9 +1439,8 @@ class _ReservationsTab extends StatelessWidget {
                           SnackBar(
                             content: Text(
                               cancelled
-                                  ? 'Reservation cancelled.'
-                                  : provider.errorMessage ??
-                                        'Could not cancel reservation.',
+                                  ? l10n.reservationCancelled
+                                  : l10n.couldNotCancelReservation,
                             ),
                           ),
                         );
@@ -1196,8 +1476,8 @@ class _ReservationsOverview extends StatelessWidget {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'YOUR PARKING PLANS',
+              Text(
+                AppLocalizations.of(context).yourParkingPlans,
                 style: TextStyle(
                   color: AppTheme.accentSoft,
                   fontSize: 10,
@@ -1206,8 +1486,8 @@ class _ReservationsOverview extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 7),
-              const Text(
-                'Reserve ahead.\nArrive with ease.',
+              Text(
+                AppLocalizations.of(context).reserveAheadArriveWithEase,
                 style: TextStyle(
                   color: Colors.white,
                   fontSize: 21,
@@ -1220,12 +1500,12 @@ class _ReservationsOverview extends StatelessWidget {
                 children: [
                   _HeroMetric(
                     icon: Icons.event_available_rounded,
-                    label: '$upcoming upcoming',
+                    label: AppLocalizations.of(context).upcomingCount(upcoming),
                   ),
                   const SizedBox(width: 8),
                   _HeroMetric(
                     icon: Icons.receipt_long_rounded,
-                    label: '$total total',
+                    label: AppLocalizations.of(context).totalCount(total),
                   ),
                 ],
               ),
@@ -1400,7 +1680,7 @@ class _ReservationCard extends StatelessWidget {
                 alignment: Alignment.centerRight,
                 child: TextButton(
                   onPressed: onCancel,
-                  child: const Text('Cancel reservation'),
+                  child: Text(l10n.cancelReservation),
                 ),
               ),
             ],
@@ -1442,7 +1722,7 @@ class _EmptyReservations extends StatelessWidget {
         ),
         const SizedBox(height: 16),
         Text(
-          'Your next spot, reserved.',
+          AppLocalizations.of(context).emptyReservationTitle,
           style: Theme.of(
             context,
           ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
@@ -1450,7 +1730,7 @@ class _EmptyReservations extends StatelessWidget {
         ),
         const SizedBox(height: 7),
         Text(
-          'Choose a zone, vehicle and arrival time. Your upcoming plans will show here.',
+          AppLocalizations.of(context).emptyReservationMessage,
           style: Theme.of(context).textTheme.bodyMedium?.copyWith(height: 1.45),
           textAlign: TextAlign.center,
         ),
@@ -1458,7 +1738,7 @@ class _EmptyReservations extends StatelessWidget {
         FilledButton.icon(
           onPressed: onCreate,
           icon: const Icon(Icons.add_rounded),
-          label: const Text('Create a reservation'),
+          label: Text(AppLocalizations.of(context).createReservation),
         ),
       ],
     ),
@@ -1478,6 +1758,7 @@ class _SessionDialog extends StatefulWidget {
     required this.zone,
     required this.vehicles,
     required this.hourlyRate,
+    required this.onManageVehicles,
     this.selectedSlotId,
   });
 
@@ -1485,6 +1766,7 @@ class _SessionDialog extends StatefulWidget {
   final List<VehicleModel> vehicles;
   final String? selectedSlotId;
   final double hourlyRate;
+  final VoidCallback onManageVehicles;
 
   @override
   State<_SessionDialog> createState() => _SessionDialogState();
@@ -1493,8 +1775,18 @@ class _SessionDialog extends StatefulWidget {
 class _SessionDialogState extends State<_SessionDialog> {
   late String _vehicleId = widget.vehicles.first.id;
   int _durationMinutes = 60;
+  int _step = 0;
 
   int get _maxDurationMinutes => _maximumDurationMinutes(widget.zone);
+  VehicleModel get _selectedVehicle =>
+      widget.vehicles.firstWhere((vehicle) => vehicle.id == _vehicleId);
+  double get _estimatedCost => widget.hourlyRate * _durationMinutes / 60;
+  ParkingSlotModel? get _selectedSlot {
+    for (final slot in widget.zone.slots) {
+      if (slot.id == widget.selectedSlotId) return slot;
+    }
+    return null;
+  }
 
   @override
   void initState() {
@@ -1508,7 +1800,7 @@ class _SessionDialogState extends State<_SessionDialog> {
     child: ConstrainedBox(
       constraints: BoxConstraints(
         maxWidth: 460,
-        maxHeight: MediaQuery.sizeOf(context).height * 0.9,
+        maxHeight: MediaQuery.sizeOf(context).height * 0.88,
       ),
       child: SingleChildScrollView(
         child: Column(
@@ -1527,25 +1819,39 @@ class _SessionDialogState extends State<_SessionDialog> {
               ),
               child: Row(
                 children: [
-                  Container(
-                    width: 44,
-                    height: 44,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.15),
-                      borderRadius: BorderRadius.circular(14),
+                  if (_step > 0)
+                    IconButton(
+                      tooltip: AppLocalizations.of(context).back,
+                      onPressed: () => setState(() => _step--),
+                      icon: const Icon(
+                        Icons.arrow_back_rounded,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.15),
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.local_parking_rounded,
+                        color: Colors.white,
+                      ),
                     ),
-                    child: const Icon(
-                      Icons.local_parking_rounded,
-                      color: Colors.white,
-                    ),
-                  ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Start parking',
+                        Text(
+                          [
+                            AppLocalizations.of(context).chooseVehicle,
+                            AppLocalizations.of(context).parkingDuration,
+                            AppLocalizations.of(context).reviewParking,
+                          ][_step],
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 18,
@@ -1567,7 +1873,7 @@ class _SessionDialogState extends State<_SessionDialog> {
                     ),
                   ),
                   IconButton(
-                    tooltip: 'Close',
+                    tooltip: AppLocalizations.of(context).close,
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
@@ -1576,142 +1882,413 @@ class _SessionDialogState extends State<_SessionDialog> {
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 20, 20, 22),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    'Select vehicle',
-                    style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  const SizedBox(height: 9),
-                  DropdownButtonFormField<String>(
-                    initialValue: _vehicleId,
-                    decoration: const InputDecoration(
-                      labelText: 'Vehicle',
-                      prefixIcon: Icon(Icons.directions_car_rounded),
-                    ),
-                    items: widget.vehicles
-                        .map(
-                          (vehicle) => DropdownMenuItem<String>(
-                            value: vehicle.id,
-                            child: Text(vehicle.licensePlate),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: (value) {
-                      if (value != null) setState(() => _vehicleId = value);
-                    },
-                  ),
-                  const SizedBox(height: 18),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 14,
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppTheme.surfaceColor,
-                      borderRadius: BorderRadius.circular(22),
-                      border: Border.all(color: AppTheme.borderColor),
-                    ),
-                    child: _DurationSelector(
-                      durationMinutes: _durationMinutes,
-                      maxDurationMinutes: _maxDurationMinutes,
-                      onChanged: (minutes) =>
-                          setState(() => _durationMinutes = minutes),
-                    ),
-                  ),
-                  if (widget.selectedSlotId != null) ...[
-                    const SizedBox(height: 12),
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(
-                        color: AppTheme.surfaceColor,
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.local_parking_rounded,
-                            color: AppTheme.primaryColor,
-                          ),
-                          const SizedBox(width: 8),
-                          Text(
-                            'Selected space: ${widget.zone.slots.firstWhere((slot) => slot.id == widget.selectedSlotId).code}',
-                            style: const TextStyle(fontWeight: FontWeight.w700),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  if (widget.hourlyRate > 0) ...[
-                    const SizedBox(height: 14),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 15,
-                        vertical: 13,
-                      ),
-                      decoration: BoxDecoration(
-                        color: AppTheme.accentSoft,
-                        borderRadius: BorderRadius.circular(16),
-                      ),
-                      child: Row(
-                        children: [
-                          const Icon(
-                            Icons.receipt_long_rounded,
-                            color: AppTheme.primaryDark,
-                          ),
-                          const SizedBox(width: 10),
-                          Expanded(
-                            child: Text(
-                              AppLocalizations.of(context).estimatedTotal,
-                              style: const TextStyle(
-                                fontWeight: FontWeight.w700,
-                              ),
-                            ),
-                          ),
-                          Text(
-                            formatZoneCurrency(
-                              context,
-                              amount: widget.hourlyRate * _durationMinutes / 60,
-                              currencyCode: widget.zone.currencyCode,
-                              currencySymbol: widget.zone.currencySymbol,
-                            ),
-                            style: const TextStyle(
-                              color: AppTheme.primaryDark,
-                              fontWeight: FontWeight.w900,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                  const SizedBox(height: 18),
-                  FilledButton.icon(
-                    onPressed: () => Navigator.of(context).pop(
-                      _SessionSelection(
-                        _vehicleId,
-                        _durationMinutes,
-                        widget.selectedSlotId,
-                      ),
-                    ),
-                    icon: const Icon(Icons.arrow_forward_rounded),
-                    label: const Text('Start parking'),
-                  ),
-                  Center(
-                    child: TextButton(
-                      onPressed: () => Navigator.of(context).pop(),
-                      child: const Text('Not now'),
-                    ),
-                  ),
-                ],
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: _step == 0
+                    ? _buildVehicleStep(context)
+                    : _step == 1
+                    ? _buildDurationStep(context)
+                    : _buildConfirmationStep(context),
               ),
             ),
           ],
         ),
       ),
     ),
+  );
+
+  Widget _buildVehicleStep(BuildContext context) => Column(
+    key: const ValueKey('vehicle-step'),
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      Text(
+        AppLocalizations.of(context).chooseVehiclePrompt,
+        style: Theme.of(
+          context,
+        ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+      ),
+      const SizedBox(height: 5),
+      Text(
+        AppLocalizations.of(context).vehicleCheckHint,
+        style: Theme.of(context).textTheme.bodySmall,
+      ),
+      const SizedBox(height: 15),
+      for (final vehicle in widget.vehicles)
+        Padding(
+          padding: const EdgeInsets.only(bottom: 9),
+          child: Material(
+            color: _vehicleId == vehicle.id
+                ? AppTheme.primaryColor.withValues(alpha: 0.07)
+                : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => setState(() => _vehicleId = vehicle.id),
+              child: Container(
+                padding: const EdgeInsets.all(14),
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(18),
+                  border: Border.all(
+                    color: _vehicleId == vehicle.id
+                        ? AppTheme.primaryColor
+                        : AppTheme.borderColor,
+                    width: _vehicleId == vehicle.id ? 1.5 : 1,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    Container(
+                      width: 44,
+                      height: 44,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: const Icon(
+                        Icons.directions_car_filled_rounded,
+                        color: AppTheme.primaryColor,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            vehicle.licensePlate,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w900,
+                              letterSpacing: 0.8,
+                            ),
+                          ),
+                          const SizedBox(height: 3),
+                          Text(
+                            '${vehicle.make} ${vehicle.model} · ${vehicle.color}',
+                            style: Theme.of(context).textTheme.bodySmall,
+                          ),
+                        ],
+                      ),
+                    ),
+                    Icon(
+                      _vehicleId == vehicle.id
+                          ? Icons.check_circle_rounded
+                          : Icons.radio_button_unchecked_rounded,
+                      color: _vehicleId == vehicle.id
+                          ? AppTheme.primaryColor
+                          : AppTheme.textSecondary,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ),
+      const SizedBox(height: 4),
+      FilledButton.icon(
+        onPressed: () => setState(() => _step = 1),
+        icon: const Icon(Icons.arrow_forward_rounded),
+        label: Text(AppLocalizations.of(context).chooseParkingTime),
+      ),
+      Center(
+        child: TextButton.icon(
+          onPressed: () {
+            Navigator.of(context).pop();
+            widget.onManageVehicles();
+          },
+          icon: const Icon(Icons.add_rounded),
+          label: Text(AppLocalizations.of(context).manageVehicles),
+        ),
+      ),
+    ],
+  );
+
+  Widget _buildDurationStep(BuildContext context) {
+    final endTime = DateTime.now().add(Duration(minutes: _durationMinutes));
+    return Column(
+      key: const ValueKey('duration-step'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        _ZoneContextChip(zone: widget.zone),
+        const SizedBox(height: 14),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceColor,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.borderColor),
+          ),
+          child: _DurationSelector(
+            durationMinutes: _durationMinutes,
+            maxDurationMinutes: _maxDurationMinutes,
+            onChanged: (minutes) => setState(() => _durationMinutes = minutes),
+          ),
+        ),
+        const SizedBox(height: 8),
+        _SelectionInfoRow(
+          icon: Icons.schedule_rounded,
+          label: AppLocalizations.of(context).endsAround,
+          value: DateFormat(
+            'h:mm a',
+            Localizations.localeOf(context).toLanguageTag(),
+          ).format(endTime),
+        ),
+        if (widget.selectedSlotId != null) ...[
+          const SizedBox(height: 12),
+          _SelectionInfoRow(
+            icon: Icons.local_parking_rounded,
+            label: AppLocalizations.of(context).selectedSpace,
+            value:
+                _selectedSlot?.code ??
+                AppLocalizations.of(context).selectedSpace,
+          ),
+        ],
+        const SizedBox(height: 12),
+        _estimateCard(context),
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => setState(() => _step = 2),
+          icon: const Icon(Icons.arrow_forward_rounded),
+          label: Text(AppLocalizations.of(context).reviewParking),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildConfirmationStep(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final wallet = context.watch<WalletProvider>();
+    final endTime = DateTime.now().add(Duration(minutes: _durationMinutes));
+    final currencyMismatch = wallet.currency != widget.zone.currencyCode;
+    return Column(
+      key: const ValueKey('confirmation-step'),
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          l10n.readyToPark,
+          style: Theme.of(
+            context,
+          ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w900),
+        ),
+        const SizedBox(height: 5),
+        Text(
+          l10n.reviewParkingHint,
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+        const SizedBox(height: 16),
+        _SelectionInfoRow(
+          icon: Icons.directions_car_rounded,
+          label: l10n.chooseVehicle,
+          value: _selectedVehicle.licensePlate,
+        ),
+        const SizedBox(height: 8),
+        _SelectionInfoRow(
+          icon: Icons.place_outlined,
+          label: l10n.chooseZone,
+          value: widget.zone.name,
+        ),
+        const SizedBox(height: 8),
+        _SelectionInfoRow(
+          icon: Icons.schedule_rounded,
+          label: l10n.endsAround,
+          value:
+              '${DateFormat('h:mm a', Localizations.localeOf(context).toLanguageTag()).format(endTime)} · ${_formatSelectedDuration(l10n)}',
+        ),
+        if (_selectedSlot != null) ...[
+          const SizedBox(height: 8),
+          _SelectionInfoRow(
+            icon: Icons.local_parking_rounded,
+            label: l10n.space,
+            value: _selectedSlot!.code,
+          ),
+        ],
+        const SizedBox(height: 12),
+        _estimateCard(context),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: AppTheme.surfaceColor,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: AppTheme.borderColor),
+          ),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.account_balance_wallet_rounded,
+                color: AppTheme.primaryColor,
+              ),
+              const SizedBox(width: 11),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.walletPayment,
+                      style: TextStyle(fontWeight: FontWeight.w800),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      wallet.balance == null
+                          ? l10n.balanceCheckedOnStart
+                          : l10n.availableBalanceValue(
+                              formatZoneCurrency(
+                                context,
+                                amount: wallet.balance!,
+                                currencyCode: wallet.currency,
+                                currencySymbol: wallet.currencySymbol,
+                              ),
+                            ),
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        if (currencyMismatch) ...[
+          const SizedBox(height: 8),
+          Text(
+            l10n.walletCurrencyMismatch(
+              wallet.currency,
+              widget.zone.currencyCode,
+            ),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: AppTheme.warningColor,
+              height: 1.4,
+            ),
+          ),
+        ],
+        const SizedBox(height: 16),
+        FilledButton.icon(
+          onPressed: () => Navigator.of(context).pop(
+            _SessionSelection(
+              _vehicleId,
+              _durationMinutes,
+              widget.selectedSlotId,
+            ),
+          ),
+          icon: const Icon(Icons.local_parking_rounded),
+          label: Text(l10n.start),
+        ),
+      ],
+    );
+  }
+
+  Widget _estimateCard(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 13),
+    decoration: BoxDecoration(
+      color: AppTheme.accentSoft,
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.receipt_long_rounded, color: AppTheme.primaryDark),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            AppLocalizations.of(context).estimatedTotal,
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+        Text(
+          formatZoneCurrency(
+            context,
+            amount: _estimatedCost,
+            currencyCode: widget.zone.currencyCode,
+            currencySymbol: widget.zone.currencySymbol,
+          ),
+          style: const TextStyle(
+            color: AppTheme.primaryDark,
+            fontWeight: FontWeight.w900,
+          ),
+        ),
+      ],
+    ),
+  );
+
+  String _formatSelectedDuration(AppLocalizations l10n) {
+    final hours = _durationMinutes ~/ 60;
+    final minutes = _durationMinutes % 60;
+    if (hours == 0) return '$minutes ${l10n.minuteAbbrev}';
+    if (minutes == 0) return '$hours ${l10n.hourAbbrev}';
+    return l10n.durationHoursMinutes(hours, minutes);
+  }
+}
+
+class _ZoneContextChip extends StatelessWidget {
+  const _ZoneContextChip({required this.zone});
+
+  final Zone zone;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 11),
+    decoration: BoxDecoration(
+      color: AppTheme.primaryColor.withValues(alpha: 0.07),
+      borderRadius: BorderRadius.circular(16),
+    ),
+    child: Row(
+      children: [
+        const Icon(Icons.local_parking_rounded, color: AppTheme.primaryColor),
+        const SizedBox(width: 9),
+        Expanded(
+          child: Text(
+            zone.name,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              color: AppTheme.primaryDark,
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        if (zone.code.isNotEmpty)
+          Text(
+            zone.code,
+            style: const TextStyle(
+              color: AppTheme.textSecondary,
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+      ],
+    ),
+  );
+}
+
+class _SelectionInfoRow extends StatelessWidget {
+  const _SelectionInfoRow({
+    required this.icon,
+    required this.label,
+    required this.value,
+  });
+
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Icon(icon, size: 19, color: AppTheme.primarySoft),
+      const SizedBox(width: 9),
+      Expanded(
+        child: Text(label, style: Theme.of(context).textTheme.bodySmall),
+      ),
+      const SizedBox(width: 8),
+      Flexible(
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.end,
+          style: const TextStyle(
+            color: AppTheme.textPrimary,
+            fontWeight: FontWeight.w800,
+          ),
+        ),
+      ),
+    ],
   );
 }
 
@@ -1722,6 +2299,7 @@ class _ParkingSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     final active = session.status == 'active';
     final locale = Localizations.localeOf(context).toLanguageTag();
     return Card(
@@ -1758,7 +2336,8 @@ class _ParkingSessionCard extends StatelessWidget {
                               ?.copyWith(fontWeight: FontWeight.w800),
                         ),
                         Text(
-                          session.zoneName ?? 'Parking zone',
+                          session.zoneName ??
+                              AppLocalizations.of(context).parkingZoneLabel,
                           style: Theme.of(context).textTheme.bodyMedium,
                         ),
                       ],
@@ -1781,8 +2360,14 @@ class _ParkingSessionCard extends StatelessWidget {
                   Expanded(
                     child: Text(
                       active
-                          ? 'Time remaining'
-                          : 'Ended ${DateFormat('EEE, d MMM · h:mm a', locale).format((session.actualEndTime ?? session.plannedEndTime).toLocal())}',
+                          ? l10n.timeRemainingLabel
+                          : l10n.endedAt(
+                              DateFormat('EEE, d MMM · h:mm a', locale).format(
+                                (session.actualEndTime ??
+                                        session.plannedEndTime)
+                                    .toLocal(),
+                              ),
+                            ),
                       style: Theme.of(context).textTheme.bodyMedium,
                     ),
                   ),
@@ -1808,7 +2393,7 @@ class _ParkingSessionCard extends StatelessWidget {
                           : Icons.receipt_long_rounded,
                       size: 17,
                     ),
-                    label: Text(active ? 'View pass' : 'View details'),
+                    label: Text(active ? l10n.viewPass : l10n.viewDetails),
                   ),
                   if (active)
                     TextButton.icon(
@@ -1821,17 +2406,14 @@ class _ParkingSessionCard extends StatelessWidget {
                           SnackBar(
                             content: Text(
                               ended
-                                  ? 'Session ended.'
-                                  : context
-                                            .read<ParkingSessionProvider>()
-                                            .errorMessage ??
-                                        'Could not end session.',
+                                  ? l10n.sessionEnded
+                                  : l10n.couldNotEndSession,
                             ),
                           ),
                         );
                       },
                       icon: const Icon(Icons.stop_circle_outlined, size: 18),
-                      label: const Text('End'),
+                      label: Text(l10n.endSession),
                     ),
                 ],
               ),
@@ -1883,8 +2465,8 @@ class _ActiveSessionCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'PARKING ACTIVE',
+                  Text(
+                    AppLocalizations.of(context).parkingActiveStatus,
                     style: TextStyle(
                       color: AppTheme.accentSoft,
                       fontSize: 11,
@@ -1902,7 +2484,8 @@ class _ActiveSessionCard extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    session.zoneName ?? 'Parking zone',
+                    session.zoneName ??
+                        AppLocalizations.of(context).parkingZoneLabel,
                     style: const TextStyle(color: Colors.white70),
                   ),
                 ],
@@ -1920,14 +2503,14 @@ class _ActiveSessionCard extends StatelessWidget {
                     fontFeatures: [FontFeature.tabularFigures()],
                   ),
                 ),
-                const Text(
-                  'remaining',
+                Text(
+                  AppLocalizations.of(context).timeRemainingLabel,
                   style: TextStyle(color: Colors.white70, fontSize: 11),
                 ),
               ],
             ),
             const SizedBox(width: 8),
-            const Column(
+            Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 Icon(
@@ -1937,7 +2520,7 @@ class _ActiveSessionCard extends StatelessWidget {
                 ),
                 SizedBox(height: 3),
                 Text(
-                  'PASS',
+                  AppLocalizations.of(context).passLabel,
                   style: TextStyle(
                     color: Colors.white70,
                     fontSize: 9,
@@ -2053,8 +2636,7 @@ class _DurationSelector extends StatelessWidget {
           onChanged: onChanged,
         ),
         Text(
-          'Tap or drag the dial to set your duration. Tap the center to enter '
-          'minutes (15–$maxDurationMinutes).',
+          l10n.durationDialHint(maxDurationMinutes),
           style: Theme.of(context).textTheme.bodySmall,
           textAlign: TextAlign.center,
         ),
@@ -2175,11 +2757,11 @@ class _ReservationDialogState extends State<_ReservationDialog> {
               ),
             ),
             if (!_reservedFrom.isAfter(DateTime.now()))
-              const Padding(
-                padding: EdgeInsets.only(top: 6),
+              Padding(
+                padding: const EdgeInsets.only(top: 6),
                 child: Text(
-                  'Choose a future start time.',
-                  style: TextStyle(color: AppTheme.errorColor),
+                  l10n.chooseFutureStartTime,
+                  style: const TextStyle(color: AppTheme.errorColor),
                 ),
               ),
           ],
@@ -2256,9 +2838,17 @@ class _ReservationPriceBreakdown extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _PriceLine(label: 'Parking', amount: parking, zone: zone),
+          _PriceLine(
+            label: AppLocalizations.of(context).parkingLabel,
+            amount: parking,
+            zone: zone,
+          ),
           const SizedBox(height: 7),
-          _PriceLine(label: 'Service fee (5%)', amount: serviceFee, zone: zone),
+          _PriceLine(
+            label: AppLocalizations.of(context).serviceFeeRate(5),
+            amount: serviceFee,
+            zone: zone,
+          ),
           const Divider(height: 18),
           _PriceLine(
             label: AppLocalizations.of(context).estimatedTotal,
@@ -2319,11 +2909,13 @@ class _EmptyState extends StatelessWidget {
     required this.icon,
     required this.title,
     required this.message,
+    this.action,
   });
 
   final IconData icon;
   final String title;
   final String message;
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -2364,7 +2956,52 @@ class _EmptyState extends StatelessWidget {
               context,
             ).textTheme.bodyMedium?.copyWith(height: 1.5),
           ),
+          if (action != null) ...[const SizedBox(height: 18), action!],
         ],
+      ),
+    ),
+  );
+}
+
+class _ZoneLoadingCard extends StatelessWidget {
+  const _ZoneLoadingCard();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.only(bottom: 12),
+    padding: const EdgeInsets.all(16),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(22),
+      border: Border.all(color: AppTheme.borderColor),
+    ),
+    child: const Column(
+      children: [
+        _LoadingLine(width: 140, height: 15),
+        SizedBox(height: 12),
+        _LoadingLine(width: double.infinity, height: 12),
+        SizedBox(height: 8),
+        _LoadingLine(width: 190, height: 12),
+      ],
+    ),
+  );
+}
+
+class _LoadingLine extends StatelessWidget {
+  const _LoadingLine({required this.width, required this.height});
+
+  final double width;
+  final double height;
+
+  @override
+  Widget build(BuildContext context) => Align(
+    alignment: Alignment.centerLeft,
+    child: Container(
+      width: width,
+      height: height,
+      decoration: BoxDecoration(
+        color: AppTheme.borderColor.withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(8),
       ),
     ),
   );

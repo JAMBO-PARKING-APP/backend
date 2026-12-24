@@ -50,6 +50,7 @@ class ZoneProvider with ChangeNotifier {
         _zones = fetched;
       }
     } catch (error) {
+      debugPrint('Failed to load parking zones: $error');
       _errorMessage = 'Unable to load parking zones: $error';
     } finally {
       _isLoading = false;
@@ -65,6 +66,7 @@ class ZoneProvider with ChangeNotifier {
       _searchResults = await _zoneService.searchZones(query);
       return _searchResults!;
     } catch (error) {
+      debugPrint('Failed to search parking zones: $error');
       _searchErrorMessage = 'Unable to search parking zones: $error';
       rethrow;
     } finally {

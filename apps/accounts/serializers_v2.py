@@ -10,8 +10,12 @@ from drf_spectacular.utils import extend_schema_field
 class VehicleSerializer(serializers.ModelSerializer):
     class Meta:
         model = Vehicle
-        fields = ['id', 'license_plate', 'make', 'model', 'color', 'is_active']
-        read_only_fields = ['id']
+        fields = [
+            'id', 'license_plate', 'make', 'model', 'color', 'is_active',
+            'country_code', 'region', 'nickname', 'is_rental', 'is_ev',
+            'express_pay_enabled', 'is_default',
+        ]
+        read_only_fields = ['id', 'is_active']
 
 class UserProfileSerializer(serializers.ModelSerializer):
     full_name = serializers.CharField(source='get_full_name', read_only=True)
@@ -23,7 +27,8 @@ class UserProfileSerializer(serializers.ModelSerializer):
         model = User
         fields = ['id', 'phone', 'email', 'first_name', 'last_name', 'full_name', 
                   'role', 'profile_photo', 'is_verified', 'created_at', 'vehicles', 'wallet_balance',
-                  'app_version', 'device_model', 'device_os', 'country', 'country_details']
+                  'app_version', 'device_model', 'device_os', 'country', 'country_details',
+                  'address', 'parking_profile', 'parking_payment_method']
         read_only_fields = ['id', 'role', 'is_verified', 'created_at', 'wallet_balance', 'country', 'country_details']
     
     @extend_schema_field(serializers.URLField(allow_null=True))
@@ -46,7 +51,11 @@ class UserProfileSerializer(serializers.ModelSerializer):
 class UpdateProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = User
-        fields = ['email', 'first_name', 'last_name', 'profile_photo', 'app_version', 'device_model', 'device_os']
+        fields = [
+            'email', 'first_name', 'last_name', 'address', 'parking_profile',
+            'parking_payment_method', 'profile_photo', 'app_version',
+            'device_model', 'device_os',
+        ]
 
 class RegisterSerializer(serializers.ModelSerializer):
     password = serializers.CharField(write_only=True, min_length=6)

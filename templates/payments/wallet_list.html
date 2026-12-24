@@ -16,9 +16,9 @@
                     </p>
                 </div>
                 <div class="col-md-4 text-md-end mt-3 mt-md-0">
-                    <button class="btn btn-primary">
+                    <a class="btn btn-primary" href="{% url 'wallet-export' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">
                         <i class="bi bi-download me-2"></i>{% trans "Export CSV" %}
-                    </button>
+                    </a>
                 </div>
             </div>
         </div>
@@ -26,7 +26,19 @@
 
     <div class="card">
         <div class="card-header">
-            <h5 class="mb-0">{% trans "Recent Transactions" %}</h5>
+            <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h5 class="mb-0">{% trans "Recent Transactions" %}</h5>
+                <form method="get" class="d-flex gap-2">
+                    <input class="form-control form-control-sm" name="search" value="{{ request.GET.search }}" placeholder="{% trans 'User or description' %}">
+                    <select class="form-select form-select-sm" name="type">
+                        <option value="">{% trans "All types" %}</option>
+                        {% for value, label in transaction_types %}
+                        <option value="{{ value }}" {% if request.GET.type == value %}selected{% endif %}>{{ label }}</option>
+                        {% endfor %}
+                    </select>
+                    <button class="btn btn-sm btn-primary" type="submit">{% trans "Filter" %}</button>
+                </form>
+            </div>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -77,6 +89,7 @@
                 </table>
             </div>
         </div>
+        {% if is_paginated %}<div class="card-footer">{% include 'includes/pagination.html' %}</div>{% endif %}
     </div>
 </div>
 {% endblock %}

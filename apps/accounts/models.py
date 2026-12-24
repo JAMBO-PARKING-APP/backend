@@ -12,6 +12,19 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
     email = models.EmailField(blank=True, null=True, verbose_name=_("Email Address"))
     first_name = models.CharField(max_length=30, verbose_name=_("First Name"))
     last_name = models.CharField(max_length=30, verbose_name=_("Last Name"))
+    address = models.TextField(blank=True, verbose_name=_("Billing Address"))
+    parking_profile = models.CharField(
+        max_length=10,
+        choices=[('private', _("Private")), ('business', _("Business"))],
+        default='private',
+        verbose_name=_("Parking Profile"),
+    )
+    parking_payment_method = models.CharField(
+        max_length=10,
+        choices=[('wallet', _("Wallet")), ('pesapal', _("PesaPal"))],
+        default='wallet',
+        verbose_name=_("Parking Payment Method"),
+    )
     role = models.CharField(max_length=20, choices=UserRole.choices, default=UserRole.DRIVER, verbose_name=_("Role"))
     profile_photo = models.ImageField(upload_to='profiles/', null=True, blank=True, verbose_name=_("Profile Photo"))
     wallet_balance_legacy = models.DecimalField(max_digits=12, decimal_places=2, default=0.00, verbose_name=_("Legacy Wallet Balance"), db_column='wallet_balance')
@@ -105,7 +118,10 @@ class User(AbstractBaseUser, PermissionsMixin, BaseModel):
         target_country = country or get_current_country() or self.country
         
         if target_country:
-            wallet, _ = Wallet.objects.select_for_update().get_or_create(user=self, country=target_country)
+            wallet, _ = Wallet.all_objects.select_for_update().get_or_create(
+                user=self,
+                country=target_country,
+            )
             opening_balance = wallet.balance
             wallet.balance = F('balance') + amount
             wallet.save(update_fields=['balance'])
@@ -181,9 +197,16 @@ class Wallet(RegionalModel, BaseModel):
 class Vehicle(BaseModel):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='vehicles')
     license_plate = models.CharField(max_length=20, unique=True)
-    make = models.CharField(max_length=50)
-    model = models.CharField(max_length=50)
-    color = models.CharField(max_length=30)
+    make = models.CharField(max_length=50, blank=True)
+    model = models.CharField(max_length=50, blank=True)
+    color = models.CharField(max_length=30, blank=True)
+    country_code = models.CharField(max_length=2, blank=True)
+    region = models.CharField(max_length=100, blank=True)
+    nickname = models.CharField(max_length=40, blank=True)
+    is_rental = models.BooleanField(default=False)
+    is_ev = models.BooleanField(default=False)
+    express_pay_enabled = models.BooleanField(default=False)
+    is_default = models.BooleanField(default=False, db_index=True)
     is_active = models.BooleanField(default=True, db_index=True)
 
     class Meta:

@@ -171,14 +171,7 @@ class _AppBootstrapperState extends State<AppBootstrapper>
 
   bool _isLanguageValid(Locale? locale) {
     if (locale == null) return false;
-    return const [
-      'en',
-      'fr',
-      'de',
-      'sw',
-      'es',
-      'ar',
-    ].contains(locale.languageCode);
+    return const ['en', 'de'].contains(locale.languageCode);
   }
 
   @override

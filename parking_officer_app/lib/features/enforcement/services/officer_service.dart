@@ -1,5 +1,6 @@
 import 'package:dio/dio.dart';
 import 'package:parking_officer_app/core/api_client.dart';
+import 'package:parking_officer_app/features/enforcement/models/officer_activity_log_model.dart';
 import 'package:parking_officer_app/features/enforcement/models/officer_status_model.dart';
 import 'package:parking_officer_app/features/enforcement/models/qr_scan_model.dart';
 
@@ -55,35 +56,46 @@ class OfficerService {
   }
 
   Future<List<QRCodeScan>> getQRScans() async {
-    try {
-      final response = await _apiClient.get('officer/scans/');
-
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data is List
-            ? response.data
-            : (response.data['results'] ?? []);
-        return data.map((json) => QRCodeScan.fromJson(json)).toList();
-      }
-    } catch (e) {
-      return [];
-    }
-    return [];
+    final response = await _apiClient.get('officer/scans/');
+    return _responseItems(
+      response,
+      'scans',
+    ).map(QRCodeScan.fromJson).toList(growable: false);
   }
 
-  Future<List<QRCodeScan>> getActivityLogs() async {
-    try {
-      final response = await _apiClient.get('officer/logs/');
+  Future<List<OfficerActivityLog>> getActivityLogs() async {
+    final response = await _apiClient.get('officer/logs/');
+    return _responseItems(
+      response,
+      'logs',
+    ).map(OfficerActivityLog.fromJson).toList(growable: false);
+  }
 
-      if (response.statusCode == 200) {
-        final List<dynamic> data = response.data is List
-            ? response.data
-            : (response.data['results'] ?? []);
-        return data.map((json) => QRCodeScan.fromJson(json)).toList();
-      }
-    } catch (e) {
-      return [];
+  List<Map<String, dynamic>> _responseItems(Response response, String key) {
+    final statusCode = response.statusCode;
+    if (statusCode == null || statusCode < 200 || statusCode >= 300) {
+      final payload = response.data;
+      final message = payload is Map
+          ? payload['error'] ?? payload['detail'] ?? payload['message']
+          : null;
+      throw OfficerApiException(
+        message?.toString() ?? 'Request failed (HTTP $statusCode).',
+      );
     }
-    return [];
+
+    final payload = response.data;
+    final items = payload is List
+        ? payload
+        : payload is Map
+        ? payload['results'] ?? payload[key]
+        : null;
+    if (items is! List) {
+      throw FormatException('The officer $key response was not a list.');
+    }
+    return items
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .toList(growable: false);
   }
 
   Future<Map<String, dynamic>> scanQRCode(
@@ -112,12 +124,30 @@ class OfficerService {
           'message': response.data['message'],
         };
       }
+      return {'success': false, 'message': _responseError(response)};
     } on DioException catch (e) {
       return {
         'success': false,
         'message': e.response?.data['error'] ?? 'Scan failed',
       };
     }
-    return {'success': false, 'message': 'Unknown error'};
   }
+
+  String _responseError(Response response) {
+    final payload = response.data;
+    final message = payload is Map
+        ? payload['error'] ?? payload['detail'] ?? payload['message']
+        : null;
+    return message?.toString() ??
+        'Request failed (HTTP ${response.statusCode ?? 'unknown'}).';
+  }
+}
+
+class OfficerApiException implements Exception {
+  const OfficerApiException(this.message);
+
+  final String message;
+
+  @override
+  String toString() => message;
 }

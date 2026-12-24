@@ -1,0 +1,70 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Guest Parking Sessions" %}{% endblock %}
+{% block page_title %}{% trans "Guest Parking Sessions" %}{% endblock %}
+{% block breadcrumb %}{% trans "Enforcement" %}{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-4">
+    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">{% trans "Active sessions" %}</div><div class="fs-4 fw-bold">{{ active_count }}</div></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">{% trans "Overdue" %}</div><div class="fs-4 fw-bold text-danger">{{ overdue_count }}</div></div></div></div>
+    <div class="col-md-4"><div class="card border-0 shadow-sm"><div class="card-body"><div class="small text-muted">{% trans "Pending payment" %}</div><div class="fs-4 fw-bold">{{ pending_payment_count }}</div></div></div></div>
+</div>
+
+<div class="card border-0 shadow-sm">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-3">
+        <h2 class="h6 fw-bold mb-0">{% trans "Officer-created sessions" %}</h2>
+        <form method="get" class="d-flex flex-wrap gap-2">
+            <input name="search" class="form-control form-control-sm" value="{{ request.GET.search }}" placeholder="{% trans 'Plate, driver or zone' %}">
+            <select name="status" class="form-select form-select-sm">
+                <option value="">{% trans "All session statuses" %}</option>
+                <option value="active" {% if request.GET.status == 'active' %}selected{% endif %}>{% trans "Active" %}</option>
+                <option value="overdue" {% if request.GET.status == 'overdue' %}selected{% endif %}>{% trans "Overdue" %}</option>
+                <option value="ended" {% if request.GET.status == 'ended' %}selected{% endif %}>{% trans "Ended" %}</option>
+                <option value="cancelled" {% if request.GET.status == 'cancelled' %}selected{% endif %}>{% trans "Cancelled" %}</option>
+            </select>
+            <select name="payment" class="form-select form-select-sm">
+                <option value="">{% trans "All payment statuses" %}</option>
+                <option value="pending" {% if request.GET.payment == 'pending' %}selected{% endif %}>{% trans "Pending" %}</option>
+                <option value="completed" {% if request.GET.payment == 'completed' %}selected{% endif %}>{% trans "Completed" %}</option>
+                <option value="failed" {% if request.GET.payment == 'failed' %}selected{% endif %}>{% trans "Failed" %}</option>
+                <option value="free" {% if request.GET.payment == 'free' %}selected{% endif %}>{% trans "Free" %}</option>
+            </select>
+            <button class="btn btn-sm btn-primary" type="submit"><i class="bi bi-search me-1"></i>{% trans "Filter" %}</button>
+        </form>
+    </div>
+    <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+            <thead class="table-light"><tr>
+                <th class="ps-3">{% trans "Plate / Driver" %}</th><th>{% trans "Zone / Slot" %}</th>
+                <th>{% trans "Time window" %}</th><th>{% trans "Cost" %}</th>
+                <th>{% trans "Session / Payment" %}</th><th>{% trans "Officer" %}</th><th class="pe-3">{% trans "Action" %}</th>
+            </tr></thead>
+            <tbody>
+                {% for guest in guest_sessions %}
+                <tr>
+                    <td class="ps-3"><div class="fw-semibold">{{ guest.license_plate }}</div><small class="text-muted">{{ guest.driver_name }}{% if guest.driver_phone %} · {{ guest.driver_phone }}{% endif %}</small></td>
+                    <td>{{ guest.zone.name }}<br><small class="text-muted">{{ guest.parking_slot.slot_code|default:"—" }}</small></td>
+                    <td class="small">{{ guest.start_time|date:"M d, H:i" }}<br>{{ guest.planned_end_time|date:"M d, H:i" }}</td>
+                    <td>{{ guest.final_cost|default:guest.estimated_cost }}</td>
+                    <td><span class="badge bg-light text-dark border">{{ guest.get_status_display }}</span><br><span class="badge mt-1 {% if guest.payment_status == 'completed' or guest.payment_status == 'free' %}bg-success{% elif guest.payment_status == 'failed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ guest.get_payment_status_display }}</span></td>
+                    <td>{{ guest.officer.full_name }}</td>
+                    <td class="pe-3">
+                        {% if guest.status == 'active' %}
+                        <form method="post" action="{% url 'guest-session-end' pk=guest.pk %}" onsubmit="return confirm('{% trans 'End this guest parking session?' %}');">
+                            {% csrf_token %}
+                            <button class="btn btn-sm btn-outline-danger" type="submit"><i class="bi bi-stop-circle me-1"></i>{% trans "End session" %}</button>
+                        </form>
+                        {% else %}<span class="text-muted small">—</span>{% endif %}
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" class="text-center py-5 text-muted">{% trans "No guest parking sessions match these filters." %}</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+    {% if is_paginated %}<div class="card-footer">{% include 'includes/pagination.html' %}</div>{% endif %}
+</div>
+{% endblock %}

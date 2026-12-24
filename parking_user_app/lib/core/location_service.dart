@@ -109,46 +109,60 @@ class LocationService {
   Future<CurrentLocationResult> getCurrentPosition({
     bool requestPermissionIfNeeded = false,
   }) async {
-    if (!await Geolocator.isLocationServiceEnabled()) {
-      return const CurrentLocationResult(
-        status: LocationAccessStatus.servicesDisabled,
-      );
-    }
+    try {
+      if (!await Geolocator.isLocationServiceEnabled()) {
+        return const CurrentLocationResult(
+          status: LocationAccessStatus.servicesDisabled,
+        );
+      }
 
-    var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.unableToDetermine) {
-      if (!requestPermissionIfNeeded) {
+      var permission = await Geolocator.checkPermission();
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.unableToDetermine) {
+        if (!requestPermissionIfNeeded) {
+          return const CurrentLocationResult(
+            status: LocationAccessStatus.permissionDenied,
+          );
+        }
+        permission = await Geolocator.requestPermission();
+      }
+
+      if (permission == LocationPermission.deniedForever) {
+        return const CurrentLocationResult(
+          status: LocationAccessStatus.permissionDeniedForever,
+        );
+      }
+      if (permission == LocationPermission.denied ||
+          permission == LocationPermission.unableToDetermine) {
         return const CurrentLocationResult(
           status: LocationAccessStatus.permissionDenied,
         );
       }
-      permission = await Geolocator.requestPermission();
-    }
 
-    if (permission == LocationPermission.deniedForever) {
-      return const CurrentLocationResult(
-        status: LocationAccessStatus.permissionDeniedForever,
-      );
-    }
-    if (permission == LocationPermission.denied ||
-        permission == LocationPermission.unableToDetermine) {
-      return const CurrentLocationResult(
-        status: LocationAccessStatus.permissionDenied,
-      );
-    }
-
-    try {
       final pos = await Geolocator.getCurrentPosition(
-        timeLimit: const Duration(seconds: 10),
+        desiredAccuracy: LocationAccuracy.high,
+        timeLimit: const Duration(seconds: 20),
       );
       currentPosition = pos;
       return CurrentLocationResult(
         status: LocationAccessStatus.available,
         position: pos,
       );
+    } on PermissionDeniedException catch (error) {
+      debugPrint('Location permission was denied by the platform: $error');
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.permissionDenied,
+      );
     } on TimeoutException catch (error) {
       debugPrint('Timed out getting current location: $error');
+      final recentPosition = await _recentLastKnownPosition();
+      if (recentPosition != null) {
+        currentPosition = recentPosition;
+        return CurrentLocationResult(
+          status: LocationAccessStatus.available,
+          position: recentPosition,
+        );
+      }
       return const CurrentLocationResult(
         status: LocationAccessStatus.unavailable,
       );
@@ -157,6 +171,25 @@ class LocationService {
       return const CurrentLocationResult(
         status: LocationAccessStatus.servicesDisabled,
       );
+    } catch (error, stackTrace) {
+      debugPrint('Unable to get current location: $error\n$stackTrace');
+      return const CurrentLocationResult(
+        status: LocationAccessStatus.unavailable,
+      );
+    }
+  }
+
+  Future<Position?> _recentLastKnownPosition() async {
+    try {
+      final position = await Geolocator.getLastKnownPosition();
+      if (position == null || position.accuracy > 75) return null;
+
+      final age = DateTime.now().difference(position.timestamp);
+      if (age.isNegative || age > const Duration(minutes: 2)) return null;
+      return position;
+    } catch (error, stackTrace) {
+      debugPrint('Unable to read the last known location: $error\n$stackTrace');
+      return null;
     }
   }
 

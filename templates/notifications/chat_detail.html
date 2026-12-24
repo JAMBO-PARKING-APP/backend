@@ -1,0 +1,65 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Support Conversation" %}{% endblock %}
+{% block page_title %}{% trans "Support Conversation" %}{% endblock %}
+{% block breadcrumb %}<a href="{% url 'chat-list' %}">{% trans "Support Inbox" %}</a>{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-xl-9">
+        <div class="card border-0 shadow-sm">
+            <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-3 py-3">
+                <div>
+                    <h2 class="h5 fw-bold mb-1">{{ chat.subject }}</h2>
+                    <div class="small text-muted">{{ chat.user.full_name }} · {{ chat.user.phone }} · {{ chat.created_at|date:"M d, Y H:i" }}</div>
+                </div>
+                <div class="d-flex align-items-center gap-2">
+                    <span class="badge bg-light text-dark border">{{ chat.get_status_display }}</span>
+                    {% if chat.status != 'resolved' and chat.status != 'closed' %}
+                    <form method="post">
+                        {% csrf_token %}<input type="hidden" name="action" value="resolve">
+                        <button class="btn btn-sm btn-outline-success" type="submit">{% trans "Resolve" %}</button>
+                    </form>
+                    {% elif chat.status == 'resolved' %}
+                    <form method="post">
+                        {% csrf_token %}<input type="hidden" name="action" value="reopen">
+                        <button class="btn btn-sm btn-outline-primary" type="submit">{% trans "Reopen" %}</button>
+                    </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            <div class="card-body bg-light" style="min-height: 320px; max-height: 60vh; overflow-y: auto;">
+                {% for message in chat.messages.all %}
+                <div class="d-flex mb-3 {% if message.sender_id == request.user.id %}justify-content-end{% endif %}">
+                    <div class="rounded-3 p-3 {% if message.sender_id == request.user.id %}bg-primary text-white{% else %}bg-white border{% endif %}" style="max-width: 80%;">
+                        <div class="small fw-semibold mb-1">{{ message.sender.full_name }} <span class="fw-normal opacity-75">· {{ message.created_at|date:"M d, H:i" }}</span></div>
+                        <div>{{ message.content|linebreaksbr }}</div>
+                        {% if message.attachment %}<a class="small" href="{{ message.attachment.url }}" target="_blank" rel="noopener">{% trans "View attachment" %}</a>{% endif %}
+                    </div>
+                </div>
+                {% empty %}
+                <div class="text-center text-muted py-5">{% trans "No messages in this conversation yet." %}</div>
+                {% endfor %}
+            </div>
+
+            <div class="card-footer bg-white p-3">
+                {% if chat.status == 'closed' %}
+                <div class="alert alert-secondary mb-0">{% trans "This conversation is closed and cannot receive replies." %}</div>
+                {% else %}
+                <form method="post">
+                    {% csrf_token %}
+                    <label class="form-label fw-semibold" for="replyContent">{% trans "Reply to customer" %}</label>
+                    <textarea id="replyContent" name="content" class="form-control mb-2" rows="3" maxlength="5000" required placeholder="{% trans 'Write a clear, helpful response…' %}"></textarea>
+                    <div class="d-flex justify-content-between align-items-center">
+                        <a href="{% url 'chat-list' %}" class="btn btn-light border">{% trans "Back to inbox" %}</a>
+                        <button type="submit" class="btn btn-primary"><i class="bi bi-send me-2"></i>{% trans "Send Reply" %}</button>
+                    </div>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

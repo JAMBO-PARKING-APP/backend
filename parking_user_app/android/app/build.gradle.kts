@@ -11,6 +11,11 @@ if (file("google-services.json").exists()) {
     logger.warn("google-services.json is absent; Firebase services will be disabled in this build.")
 }
 
+val googleMapsApiKey = providers.gradleProperty("GOOGLE_MAPS_API_KEY")
+    .orElse(providers.environmentVariable("GOOGLE_MAPS_API_KEY"))
+    .orElse("")
+    .get()
+
 android {
     namespace = "com.example.parking_user_app"
     compileSdk = flutter.compileSdkVersion
@@ -35,6 +40,7 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        manifestPlaceholders["GOOGLE_MAPS_API_KEY"] = googleMapsApiKey
     }
 
     buildTypes {

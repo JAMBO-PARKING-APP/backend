@@ -622,9 +622,13 @@ class PesapalUserCallbackView(APIView):
                 if parking_intent and not trans.parking_session:
                     try:
                         from apps.parking.models import ParkingSession, Zone, ParkingSlot, Vehicle
+                        from apps.parking.models import ParkingCommand
+                        from apps.parking.serializers_v2 import ParkingSessionSerializer
                         from apps.common.constants import ParkingStatus, SlotStatus
                         from apps.notifications.notification_triggers import notify_parking_started
+                        from rest_framework.renderers import JSONRenderer
                         from datetime import timedelta
+                        import json
                         
                         vehicle_id = parking_intent.get('vehicle_id')
                         zone_id = parking_intent.get('zone_id')
@@ -643,9 +647,36 @@ class PesapalUserCallbackView(APIView):
                             parking_slot=parking_slot,
                             planned_end_time=planned_end,
                             estimated_cost=trans.amount,
-                            status=ParkingStatus.ACTIVE
+                            status=ParkingStatus.ACTIVE,
+                            profile_type=parking_intent.get('profile_type', 'private'),
                         )
                         trans.parking_session = session
+
+                        idempotency_key = parking_intent.get('idempotency_key')
+                        if idempotency_key:
+                            command = ParkingCommand.objects.filter(
+                                user=trans.user,
+                                idempotency_key=idempotency_key,
+                                action='start',
+                            ).first()
+                            if command:
+                                response_data = {
+                                    'message': 'Parking session started successfully',
+                                    'session': ParkingSessionSerializer(session).data,
+                                }
+                                command.parking_session = session
+                                command.response_status = 201
+                                command.response_data = json.loads(
+                                    JSONRenderer().render(response_data)
+                                )
+                                command.save(
+                                    update_fields=[
+                                        'parking_session',
+                                        'response_status',
+                                        'response_data',
+                                        'updated_at',
+                                    ]
+                                )
                         
                         if parking_slot:
                             parking_slot.status = SlotStatus.OCCUPIED

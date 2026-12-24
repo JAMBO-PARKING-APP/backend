@@ -198,15 +198,20 @@
                             {% endwith %}
                         </td>
                         <td>
-                            <div class="btn-group btn-group-sm">
-                                <a href="{% url 'vehicle-detail' vehicle.pk %}" class="btn btn-outline-primary"
-                                    title="{% trans 'View Details' %}">
-                                    <i class="bi bi-eye"></i>
-                                </a>
-                                <button class="btn btn-outline-warning" onclick="reportViolation('{{ vehicle.pk }}')"
-                                    title="{% trans 'Report Violation' %}">
-                                    <i class="bi bi-exclamation-triangle"></i>
+                            <div class="dropdown">
+                                <button class="row-action-trigger" type="button" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="{% trans 'Actions for vehicle' %} {{ vehicle.license_plate }}">
+                                    <i class="bi bi-three-dots-vertical"></i>
                                 </button>
+                                <ul class="dropdown-menu dropdown-menu-end row-action-menu">
+                                    <li><a class="dropdown-item" href="{% url 'vehicle-detail' vehicle.pk %}">
+                                        <i class="bi bi-eye"></i>{% trans "View details" %}
+                                    </a></li>
+                                    <li><button class="dropdown-item" type="button"
+                                        onclick="reportViolation('{{ vehicle.pk }}')">
+                                        <i class="bi bi-exclamation-triangle"></i>{% trans "Report violation" %}
+                                    </button></li>
+                                </ul>
                             </div>
                         </td>
                     </tr>

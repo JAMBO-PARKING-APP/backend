@@ -59,7 +59,12 @@ class _WalletScreenState extends State<WalletScreen> {
       });
     } catch (error) {
       if (mounted) {
-        setState(() => _extrasError = 'Unable to load payment details: $error');
+        debugPrint('Unable to load payment details: $error');
+        setState(
+          () => _extrasError = AppLocalizations.of(
+            context,
+          ).paymentDetailsLoadFailed,
+        );
       }
     } finally {
       if (mounted) {
@@ -109,8 +114,8 @@ class _WalletScreenState extends State<WalletScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text(
-                    'Available balance',
+                  Text(
+                    l10n.availableBalanceLabel,
                     style: TextStyle(color: Colors.white70),
                   ),
                   const SizedBox(height: 10),
@@ -132,7 +137,7 @@ class _WalletScreenState extends State<WalletScreen> {
                             backgroundColor: AppTheme.accentColor,
                             foregroundColor: AppTheme.primaryDark,
                           ),
-                          child: const Text('Top up wallet'),
+                          child: Text(l10n.topUpWallet),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -143,7 +148,7 @@ class _WalletScreenState extends State<WalletScreen> {
                             foregroundColor: Colors.white,
                             side: const BorderSide(color: Colors.white38),
                           ),
-                          child: const Text('Refresh'),
+                          child: Text(l10n.refresh),
                         ),
                       ),
                     ],
@@ -156,14 +161,14 @@ class _WalletScreenState extends State<WalletScreen> {
               children: [
                 Expanded(
                   child: _WalletMetric(
-                    label: 'Paid',
+                    label: l10n.paidLabel,
                     value: currencyFormat.format(_summary?.totalPaid ?? 0),
                   ),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
                   child: _WalletMetric(
-                    label: 'Pending',
+                    label: l10n.pendingLabel,
                     value: currencyFormat.format(_summary?.pendingAmount ?? 0),
                   ),
                 ),
@@ -174,7 +179,7 @@ class _WalletScreenState extends State<WalletScreen> {
               children: [
                 Expanded(
                   child: _WalletMetric(
-                    label: 'Violations due',
+                    label: l10n.violationsDue,
                     value: currencyFormat.format(
                       _summary?.unpaidViolations ?? 0,
                     ),
@@ -183,7 +188,7 @@ class _WalletScreenState extends State<WalletScreen> {
                 const SizedBox(width: 12),
                 Expanded(
                   child: _WalletMetric(
-                    label: 'Transactions',
+                    label: l10n.transactions,
                     value: '${_summary?.transactionCount ?? 0}',
                   ),
                 ),
@@ -209,7 +214,7 @@ class _WalletScreenState extends State<WalletScreen> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   if (method.isDefault)
-                                    const Chip(label: Text('Default'))
+                                    Chip(label: Text(l10n.defaultLabel))
                                   else
                                     TextButton(
                                       onPressed: () =>
@@ -242,13 +247,13 @@ class _WalletScreenState extends State<WalletScreen> {
               title: l10n.recentTransactions,
               loading: _loadingExtras,
               child: _transactions.isEmpty
-                  ? const Text('No transactions yet.')
+                  ? Text(l10n.noTransactions)
                   : Column(
                       children: _transactions.take(5).map((transaction) {
                         return ListTile(
                           contentPadding: EdgeInsets.zero,
                           leading: const Icon(Icons.receipt_long_rounded),
-                          title: Text(transaction.status.toUpperCase()),
+                          title: Text(l10n.statusLabel(transaction.status)),
                           subtitle: Text(
                             DateFormat(
                               'd MMM, HH:mm',
@@ -316,35 +321,38 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> _setDefaultMethod(PaymentMethodModel method) async {
+    final l10n = AppLocalizations.of(context);
     try {
       await _paymentsService.setDefaultMethod(method.id);
       await _refresh();
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Default payment method updated.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.defaultPaymentUpdated)));
     } catch (error) {
+      debugPrint('Failed to update the default payment method: $error');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not update payment method: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.paymentMethodUpdateFailed)));
     }
   }
 
   Future<void> _removeMethod(PaymentMethodModel method) async {
+    final l10n = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(AppLocalizations.of(context).removePaymentMethod),
-        content: Text('Remove ${method.label} from your saved methods?'),
+        title: Text(l10n.removePaymentMethod),
+        content: Text(l10n.removePaymentMethodPrompt(method.label)),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(false),
-            child: Text(AppLocalizations.of(context).cancel),
+            child: Text(l10n.cancel),
           ),
           FilledButton(
             onPressed: () => Navigator.of(context).pop(true),
-            child: Text(AppLocalizations.of(context).removePaymentMethod),
+            child: Text(l10n.removePaymentMethod),
           ),
         ],
       ),
@@ -356,12 +364,13 @@ class _WalletScreenState extends State<WalletScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Payment method removed.')));
+      ).showSnackBar(SnackBar(content: Text(l10n.paymentMethodRemoved)));
     } catch (error) {
+      debugPrint('Failed to remove payment method: $error');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not remove payment method: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.paymentMethodRemoveFailed)));
     }
   }
 
@@ -373,9 +382,7 @@ class _WalletScreenState extends State<WalletScreen> {
         : null;
     if (invoice.transactionId.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('This invoice has no download reference.'),
-        ),
+        SnackBar(content: Text(l10n.invoiceMissingDownloadReference)),
       );
       return;
     }
@@ -398,10 +405,11 @@ class _WalletScreenState extends State<WalletScreen> {
         sharePositionOrigin: shareOrigin,
       );
     } catch (error) {
+      debugPrint('Failed to download invoice: $error');
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not download invoice: $error')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text(l10n.invoiceDownloadFailed)));
     } finally {
       if (mounted) {
         setState(() => _downloadingInvoices.remove(invoice.transactionId));
@@ -410,27 +418,28 @@ class _WalletScreenState extends State<WalletScreen> {
   }
 
   Future<void> _topUpWallet() async {
+    final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     try {
       await showDialog<void>(
         context: context,
         builder: (dialogContext) {
           return AlertDialog(
-            title: const Text('Top up wallet'),
+            title: Text(l10n.topUpWallet),
             content: TextField(
               controller: controller,
               keyboardType: const TextInputType.numberWithOptions(
                 decimal: true,
               ),
-              decoration: const InputDecoration(
-                labelText: 'Amount',
-                hintText: 'Enter amount',
+              decoration: InputDecoration(
+                labelText: l10n.amount,
+                hintText: l10n.enterAmount,
               ),
             ),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialogContext).pop(),
-                child: const Text('Cancel'),
+                child: Text(l10n.cancel),
               ),
               FilledButton(
                 onPressed: () async {
@@ -453,18 +462,18 @@ class _WalletScreenState extends State<WalletScreen> {
                   if (response.success) {
                     DialogHelper.showSuccess(
                       context,
-                      'Payment Initiated',
-                      response.message ?? 'Top-up initiated.',
+                      l10n.paymentInitiated,
+                      l10n.topUpInitiated,
                     );
                   } else {
                     DialogHelper.showError(
                       context,
-                      'Payment Failed',
-                      response.message ?? 'Failed to initiate top-up.',
+                      l10n.paymentFailed,
+                      l10n.topUpFailed,
                     );
                   }
                 },
-                child: const Text('Continue'),
+                child: Text(l10n.continueLabel),
               ),
             ],
           );

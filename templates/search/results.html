@@ -1,0 +1,113 @@
+{% extends 'base/base.html' %}
+{% load i18n %}
+
+{% block title %}{% trans "Global Search" %}{% endblock %}
+{% block page_title %}{% trans "Global Search" %}{% endblock %}
+{% block breadcrumb %}{% trans "Search results" %}{% endblock %}
+
+{% block content %}
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-body p-4">
+        <form method="get" action="{% url 'global-search' %}" class="row g-2">
+            <div class="col">
+                <label for="globalSearchQuery" class="visually-hidden">{% trans "Search" %}</label>
+                <input id="globalSearchQuery" name="q" value="{{ query }}" class="form-control form-control-lg"
+                    placeholder="{% trans 'Search by name, phone, email, plate, zone or address' %}" autofocus>
+            </div>
+            <div class="col-auto">
+                <button class="btn btn-primary btn-lg" type="submit"><i class="bi bi-search me-2"></i>{% trans "Search" %}</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% if search_performed %}
+<div class="row g-4">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between">
+                <h2 class="h6 fw-bold mb-0">{% trans "Users" %}</h2>
+                <a href="{% url 'user-list' %}?search={{ query|urlencode }}" class="small text-decoration-none">{% trans "View directory" %}</a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for result in users %}
+                <a class="list-group-item list-group-item-action py-3" href="{% url 'user-edit' pk=result.id %}">
+                    <div class="fw-semibold">{{ result.full_name }}</div>
+                    <div class="small text-muted">{{ result.phone }}{% if result.email %} · {{ result.email }}{% endif %}</div>
+                </a>
+                {% empty %}
+                <div class="list-group-item py-3 text-muted small">{% trans "No matching users." %}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between">
+                <h2 class="h6 fw-bold mb-0">{% trans "Vehicles" %}</h2>
+                <a href="{% url 'vehicle-list' %}" class="small text-decoration-none">{% trans "View registry" %}</a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for result in vehicles %}
+                <a class="list-group-item list-group-item-action py-3" href="{% url 'vehicle-detail' pk=result.id %}">
+                    <div class="fw-semibold">{{ result.license_plate }}</div>
+                    <div class="small text-muted">{{ result.user.full_name }} · {{ result.make }} {{ result.model }}</div>
+                </a>
+                {% empty %}
+                <div class="list-group-item py-3 text-muted small">{% trans "No matching vehicles." %}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between">
+                <h2 class="h6 fw-bold mb-0">{% trans "Parking zones" %}</h2>
+                <a href="{% url 'zone-list' %}" class="small text-decoration-none">{% trans "View zones" %}</a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for result in zones %}
+                <a class="list-group-item list-group-item-action py-3" href="{% url 'zone-detail' pk=result.id %}">
+                    <div class="fw-semibold">{{ result.name }}</div>
+                    <div class="small text-muted">{{ result.address }}</div>
+                </a>
+                {% empty %}
+                <div class="list-group-item py-3 text-muted small">{% trans "No matching zones." %}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-white border-0 py-3 d-flex justify-content-between">
+                <h2 class="h6 fw-bold mb-0">{% trans "Parking sessions" %}</h2>
+                <a href="{% url 'session-list' %}" class="small text-decoration-none">{% trans "View sessions" %}</a>
+            </div>
+            <div class="list-group list-group-flush">
+                {% for result in sessions %}
+                <div class="list-group-item py-3">
+                    <div class="d-flex justify-content-between gap-3">
+                        <div class="fw-semibold">{% if result.vehicle %}{{ result.vehicle.license_plate }}{% else %}{{ result.guest_license_plate }}{% endif %}</div>
+                        <span class="badge bg-light text-dark border">{{ result.get_status_display }}</span>
+                    </div>
+                    <div class="small text-muted">{{ result.zone.name }} · {{ result.start_time|date:"M d, Y H:i" }}</div>
+                </div>
+                {% empty %}
+                <div class="list-group-item py-3 text-muted small">{% trans "No matching sessions." %}</div>
+                {% endfor %}
+            </div>
+        </div>
+    </div>
+</div>
+{% elif request.GET.q %}
+<div class="alert alert-warning">{% trans "Enter a search term to find records." %}</div>
+{% else %}
+<div class="text-center py-5 text-muted">
+    <i class="bi bi-search display-5 d-block mb-3"></i>
+    <p>{% trans "Search across users, vehicles, parking zones and sessions." %}</p>
+</div>
+{% endif %}
+{% endblock %}

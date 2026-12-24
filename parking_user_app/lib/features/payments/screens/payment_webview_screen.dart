@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/analytics_service.dart';
+import 'package:parking_user_app/core/localizations.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
 class PaymentWebviewScreen extends StatefulWidget {
@@ -39,8 +40,10 @@ class _PaymentWebviewScreenState extends State<PaymentWebviewScreen> {
           onWebResourceError: (error) {
             if (error.isForMainFrame == true && mounted) {
               ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Unable to load the payment page.'),
+                SnackBar(
+                  content: Text(
+                    AppLocalizations.of(context).paymentPageUnavailable,
+                  ),
                 ),
               );
             }
@@ -51,22 +54,25 @@ class _PaymentWebviewScreenState extends State<PaymentWebviewScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: const Text('Secure payment'),
-      actions: [
-        IconButton(
-          tooltip: 'Reload payment page',
-          onPressed: _controller.reload,
-          icon: const Icon(Icons.refresh_rounded),
-        ),
-      ],
-    ),
-    body: Stack(
-      children: [
-        WebViewWidget(controller: _controller),
-        if (_isLoading) const LinearProgressIndicator(),
-      ],
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(l10n.securePayment),
+        actions: [
+          IconButton(
+            tooltip: l10n.reloadPaymentPage,
+            onPressed: _controller.reload,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
+        ],
+      ),
+      body: Stack(
+        children: [
+          WebViewWidget(controller: _controller),
+          if (_isLoading) const LinearProgressIndicator(),
+        ],
+      ),
+    );
+  }
 }

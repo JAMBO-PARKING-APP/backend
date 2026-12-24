@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/app_theme.dart';
+import 'package:parking_user_app/core/localizations.dart';
 import 'package:parking_user_app/features/rewards/services/rewards_service.dart';
 
 class RewardsScreen extends StatefulWidget {
@@ -38,8 +39,9 @@ class _RewardsScreenState extends State<RewardsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: const Text('Rewards')),
+      appBar: AppBar(title: Text(l10n.rewardsTitle)),
       body: RefreshIndicator(
         onRefresh: _load,
         child: ListView(
@@ -60,13 +62,13 @@ class _RewardsScreenState extends State<RewardsScreen> {
                   : Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        const Text(
-                          'Loyalty balance',
+                        Text(
+                          l10n.loyaltyBalance,
                           style: TextStyle(color: Colors.white70),
                         ),
                         const SizedBox(height: 10),
                         Text(
-                          '${_balance?.balance ?? 0} pts',
+                          '${_balance?.balance ?? 0} ${l10n.points}',
                           style: const TextStyle(
                             color: Colors.white,
                             fontSize: 34,
@@ -75,11 +77,13 @@ class _RewardsScreenState extends State<RewardsScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Tier: ${_balance?.tier ?? 'Bronze'}',
+                          l10n.tierValue(_balance?.tier ?? 'Bronze'),
                           style: const TextStyle(color: Colors.white),
                         ),
                         Text(
-                          'Lifetime points: ${_balance?.lifetimePoints ?? 0}',
+                          l10n.lifetimePointsValue(
+                            _balance?.lifetimePoints ?? 0,
+                          ),
                           style: const TextStyle(color: Colors.white70),
                         ),
                       ],
@@ -97,14 +101,14 @@ class _RewardsScreenState extends State<RewardsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'Points history',
+                    l10n.pointsHistory,
                     style: Theme.of(context).textTheme.titleLarge,
                   ),
                   const SizedBox(height: 12),
                   if (_loading)
                     const Center(child: CircularProgressIndicator())
                   else if (_history.isEmpty)
-                    const Text('No reward activity yet.')
+                    Text(l10n.noRewardActivity)
                   else
                     ..._history
                         .take(8)
@@ -129,7 +133,7 @@ class _RewardsScreenState extends State<RewardsScreen> {
                             title: Text(item.transactionType),
                             subtitle: Text(
                               item.description.isEmpty
-                                  ? 'Rewards activity'
+                                  ? l10n.rewardsActivity
                                   : item.description,
                             ),
                             trailing: Text(

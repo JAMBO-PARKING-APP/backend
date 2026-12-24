@@ -8,8 +8,21 @@
 {% block content %}
 <div class="container-fluid">
     <div class="card">
-        <div class="card-header">
-            <h5 class="mb-0">{% trans "Refund Processing Logs" %}</h5>
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-3">
+            <div>
+                <h5 class="mb-0">{% trans "Refund Requests" %}</h5>
+                <small class="text-muted">{% trans "Pending requests are not yet settled with a payment provider." %}</small>
+            </div>
+            <form method="get" class="d-flex gap-2">
+                <input class="form-control form-control-sm" name="search" value="{{ request.GET.search }}" placeholder="{% trans 'Transaction, customer or reason' %}">
+                <select class="form-select form-select-sm" name="status">
+                    <option value="">{% trans "All statuses" %}</option>
+                    <option value="pending" {% if request.GET.status == 'pending' %}selected{% endif %}>{% trans "Pending" %}</option>
+                    <option value="completed" {% if request.GET.status == 'completed' %}selected{% endif %}>{% trans "Completed" %}</option>
+                    <option value="failed" {% if request.GET.status == 'failed' %}selected{% endif %}>{% trans "Failed" %}</option>
+                </select>
+                <button class="btn btn-sm btn-primary" type="submit">{% trans "Filter" %}</button>
+            </form>
         </div>
         <div class="card-body p-0">
             <div class="table-responsive">
@@ -27,17 +40,16 @@
                     <tbody>
                         {% for refund in refunds %}
                         <tr>
-                            <td>#{{ refund.original_transaction.id|truncatechars:10 }}</td>
+                            <td><a href="{% url 'payment-detail' pk=refund.original_transaction_id %}">#{{ refund.original_transaction.id|truncatechars:10 }}</a></td>
                             <td>{{ refund.original_transaction.user.phone }}</td>
                             <td class="fw-bold text-danger">{{ currency_symbol }}{{ refund.amount }}</td>
                             <td>{{ refund.reason }}</td>
                             <td>
-                                <span
-                                    class="badge {% if refund.status == 'completed' %}bg-success-soft{% else %}bg-warning-soft{% endif %}">
+                                <span class="badge {% if refund.status == 'completed' %}bg-success-soft{% elif refund.status == 'failed' %}bg-danger-soft{% else %}bg-warning-soft{% endif %}">
                                     {{ refund.get_status_display }}
                                 </span>
                             </td>
-                            <td>{{ refund.created_at|date:"M d, Y" }}</td>
+                            <td>{{ refund.created_at|date:"M d, Y H:i" }}</td>
                         </tr>
                         {% empty %}
                         <tr>
@@ -48,6 +60,7 @@
                 </table>
             </div>
         </div>
+        {% if is_paginated %}<div class="card-footer">{% include 'includes/pagination.html' %}</div>{% endif %}
     </div>
 </div>
 {% endblock %}

@@ -11,14 +11,13 @@
         <p class="text-muted mb-0">{% trans "Monitor payment transactions and financial records" %}</p>
     </div>
     <div class="btn-group">
-        <button class="btn btn-success" onclick="exportTransactions()">
-            <span class="export-spinner spinner-border spinner-border-sm me-2" style="display: none;"></span>
+        <a class="btn btn-success" href="{% url 'payment-export' %}{% if request.GET.urlencode %}?{{ request.GET.urlencode }}{% endif %}">
             <i class="bi bi-download me-2"></i>
             {% trans "Export" %}
-        </button>
+        </a>
         <button class="btn btn-primary" onclick="showRefundModal()">
             <i class="bi bi-arrow-counterclockwise me-2"></i>
-            {% trans "Process Refund" %}
+            {% trans "Request Refund" %}
         </button>
     </div>
 </div>
@@ -204,22 +203,28 @@
                             </div>
                         </td>
                         <td>
-                            <div class="btn-group btn-group-sm">
-                                <button class="btn btn-outline-info"
-                                    onclick="viewTransactionDetails('{{ transaction.pk }}')"
-                                    title="{% trans 'View Details' %}">
-                                    <i class="bi bi-eye"></i>
+                            <div class="dropdown">
+                                <button class="row-action-trigger" type="button" data-bs-toggle="dropdown"
+                                    aria-expanded="false" aria-label="{% trans 'Actions for transaction' %} {{ transaction.pk }}">
+                                    <i class="bi bi-three-dots-vertical"></i>
                                 </button>
-                                {% if transaction.status == 'completed' %}
-                                <button class="btn btn-outline-warning" onclick="initiateRefund('{{ transaction.pk }}')"
-                                    title="{% trans 'Refund' %}">
-                                    <i class="bi bi-arrow-counterclockwise"></i>
-                                </button>
-                                {% endif %}
-                                <button class="btn btn-outline-secondary"
-                                    onclick="downloadReceipt('{{ transaction.pk }}')" title="{% trans 'Receipt' %}">
-                                    <i class="bi bi-receipt"></i>
-                                </button>
+                                <ul class="dropdown-menu dropdown-menu-end row-action-menu">
+                                    <li><a class="dropdown-item" href="{% url 'payment-detail' pk=transaction.pk %}">
+                                        <i class="bi bi-eye"></i>{% trans "View details" %}
+                                    </a></li>
+                                    {% if transaction.status == 'completed' %}
+                                    <li><button class="dropdown-item" type="button"
+                                        onclick="initiateRefund('{{ transaction.pk }}')">
+                                        <i class="bi bi-arrow-counterclockwise"></i>{% trans "Request refund" %}
+                                    </button></li>
+                                    {% endif %}
+                                    {% if transaction.invoice %}
+                                    <li><a class="dropdown-item"
+                                        href="{% url 'admin-invoice-download' transaction_id=transaction.pk %}">
+                                        <i class="bi bi-receipt"></i>{% trans "Download receipt" %}
+                                    </a></li>
+                                    {% endif %}
+                                </ul>
                             </div>
                         </td>
                     </tr>
@@ -246,24 +251,25 @@
             <div class="modal-header">
                 <h5 class="modal-title">
                     <i class="bi bi-arrow-counterclockwise me-2"></i>
-                    {% trans "Process Refund" %}
+                    {% trans "Refund Request" %}
                 </h5>
                 <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <form id="refundForm">
+                <form id="refundForm" method="post" action="{% url 'refund-request' %}">
+                    {% csrf_token %}
                     <div class="mb-3">
                         <label class="form-label">{% trans "Transaction ID" %}</label>
                         <input type="text" class="form-control" id="refundTransactionId"
-                            placeholder="{% trans 'Enter transaction ID' %}">
+                            name="transaction_id" placeholder="{% trans 'Enter transaction ID' %}" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">{% trans "Refund Amount" %} ({{ currency_symbol }})</label>
-                        <input type="number" class="form-control" id="refundAmount" step="0.01" min="0">
+                        <input type="number" class="form-control" id="refundAmount" name="amount" step="0.01" min="0.01" required>
                     </div>
                     <div class="mb-3">
                         <label class="form-label">{% trans "Reason" %}</label>
-                        <select class="form-select" id="refundReason">
+                        <select class="form-select" id="refundReason" name="reason" required>
                             <option value="">{% trans "Select Reason" %}</option>
                             <option value="customer_request">{% trans "Customer Request" %}</option>
                             <option value="system_error">{% trans "System Error" %}</option>
@@ -274,39 +280,21 @@
                     </div>
                     <div class="mb-3">
                         <label class="form-label">{% trans "Additional Notes" %}</label>
-                        <textarea class="form-control" id="refundNotes" rows="3"></textarea>
+                        <textarea class="form-control" id="refundNotes" name="notes" rows="3" maxlength="120"></textarea>
                     </div>
+                    <div class="alert alert-warning small mb-0">{% trans "This creates a pending refund request only. Complete the refund with the payment provider before marking it as settled." %}</div>
                 </form>
             </div>
             <div class="modal-footer">
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Cancel" %}</button>
-                <button type="button" class="btn btn-warning" onclick="processRefund()" id="processRefundBtn">
-                    <span class="loading-spinner spinner-border spinner-border-sm me-2" style="display: none;"></span>
-                    {% trans "Process Refund" %}
+                <button type="submit" form="refundForm" class="btn btn-warning" id="processRefundBtn">
+                    {% trans "Submit Refund Request" %}
                 </button>
             </div>
         </div>
     </div>
 </div>
 
-<!-- Transaction Details Modal -->
-<div class="modal fade" id="transactionDetailsModal" tabindex="-1">
-    <div class="modal-dialog modal-lg">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title">{% trans "Transaction Details" %}</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
-            </div>
-            <div class="modal-body" id="transactionDetailsContent">
-                <div class="text-center">
-                    <div class="spinner-border" role="status">
-                        <span class="visually-hidden">{% trans "Loading..." %}</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
 {% endblock %}
 
 {% block extra_js %}
@@ -340,70 +328,9 @@
         new bootstrap.Modal(document.getElementById('refundModal')).show();
     }
 
-    function processRefund() {
-        const btn = document.getElementById('processRefundBtn');
-        const spinner = btn.querySelector('.loading-spinner');
-
-        // Show loading state
-        btn.disabled = true;
-        spinner.style.display = 'inline-block';
-
-        // TODO: Implement refund processing
-        setTimeout(() => {
-            alert('{% trans "Refund processing will be implemented" %}');
-            btn.disabled = false;
-            spinner.style.display = 'none';
-        }, 2000);
-    }
-
-    function viewTransactionDetails(transactionId) {
-        const modal = new bootstrap.Modal(document.getElementById('transactionDetailsModal'));
-        modal.show();
-
-        // TODO: Load transaction details via AJAX
-        setTimeout(() => {
-            document.getElementById('transactionDetailsContent').innerHTML = `
-                <div class="alert alert-info">
-                    <i class="bi bi-info-circle me-2"></i>
-                    {% trans "Transaction details for ID:" %} ${transactionId}
-                    <br><br>
-                    {% trans "This will show:" %}
-                    <ul class="mt-2 mb-0">
-                        <li>{% trans "Complete transaction information" %}</li>
-                        <li>{% trans "Payment processor details" %}</li>
-                        <li>{% trans "Related parking session" %}</li>
-                        <li>{% trans "Refund history" %}</li>
-                        <li>{% trans "Audit trail" %}</li>
-                    </ul>
-                </div>
-            `;
-        }, 1000);
-    }
-
     function initiateRefund(transactionId) {
         document.getElementById('refundTransactionId').value = transactionId;
         showRefundModal();
-    }
-
-    function downloadReceipt(transactionId) {
-        // TODO: Implement receipt download
-        alert('{% trans "Receipt download will be implemented" %}');
-    }
-
-    function exportTransactions() {
-        const btn = event.target;
-        const spinner = btn.querySelector('.export-spinner');
-
-        // Show loading state
-        btn.disabled = true;
-        spinner.style.display = 'inline-block';
-
-        // TODO: Implement transaction export
-        setTimeout(() => {
-            alert('{% trans "Transaction export will be implemented" %}');
-            btn.disabled = false;
-            spinner.style.display = 'none';
-        }, 2000);
     }
 </script>
 {% endblock %}

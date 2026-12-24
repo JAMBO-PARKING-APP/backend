@@ -56,10 +56,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
         future: _zoneFuture,
         builder: (context, zoneSnapshot) {
           if (zoneSnapshot.hasError) {
-            return _LoadError(
-              message: 'Could not load this parking zone.',
-              onRetry: _retry,
-            );
+            return _LoadError(message: l10n.zoneLoadFailed, onRetry: _retry);
           }
           if (!zoneSnapshot.hasData) {
             return const Center(child: CircularProgressIndicator());
@@ -92,6 +89,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
     required bool isRateLoading,
     required Object? rateError,
   }) {
+    final l10n = AppLocalizations.of(context);
     final availableSlots = zone.slots
         .where((slot) => slot.isAvailable && slot.id.isNotEmpty)
         .toList(growable: false);
@@ -113,8 +111,11 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
                   Expanded(
                     child: _InfoTile(
                       icon: Icons.local_parking_rounded,
-                      label: 'Spaces available',
-                      value: '${zone.availableSlots} of ${zone.totalSlots}',
+                      label: l10n.spacesAvailable,
+                      value: l10n.parkingSpacesValue(
+                        zone.availableSlots,
+                        zone.totalSlots,
+                      ),
                       color: AppTheme.successColor,
                     ),
                   ),
@@ -122,8 +123,8 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
                   Expanded(
                     child: _InfoTile(
                       icon: Icons.schedule_rounded,
-                      label: 'Maximum stay',
-                      value: '${zone.maxDurationHours} hours',
+                      label: l10n.maxDuration,
+                      value: l10n.hoursValue(zone.maxDurationHours),
                       color: AppTheme.primaryColor,
                     ),
                   ),
@@ -144,7 +145,7 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
               if (zone.description.trim().isNotEmpty) ...[
                 const SizedBox(height: 18),
                 Text(
-                  'About this location',
+                  l10n.aboutThisLocation,
                   style: Theme.of(context).textTheme.titleMedium?.copyWith(
                     fontWeight: FontWeight.w800,
                   ),
@@ -162,14 +163,14 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
                 children: [
                   Expanded(
                     child: Text(
-                      'Choose a space',
+                      l10n.chooseParkingSpace,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
                         fontWeight: FontWeight.w800,
                       ),
                     ),
                   ),
                   Text(
-                    'Optional',
+                    l10n.optionalLabel,
                     style: Theme.of(context).textTheme.labelMedium?.copyWith(
                       color: AppTheme.textSecondary,
                       fontWeight: FontWeight.w700,
@@ -179,34 +180,110 @@ class _ZoneDetailScreenState extends State<ZoneDetailScreen> {
               ),
               const SizedBox(height: 6),
               Text(
-                'Pick an available space or let the attendant assign one.',
+                l10n.chooseParkingSpaceHint,
                 style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 12),
-              if (availableSlots.isEmpty)
+              if (zone.slots.isEmpty)
                 const _AutoAssignNotice()
               else
-                Wrap(
-                  spacing: 9,
-                  runSpacing: 9,
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    ChoiceChip(
-                      label: const Text('Auto-assign'),
-                      selected: _selectedSlotId == null,
-                      onSelected: (_) => setState(() => _selectedSlotId = null),
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 8,
+                      children: [
+                        _SpaceLegendItem(
+                          color: AppTheme.successColor,
+                          label: l10n.available,
+                        ),
+                        _SpaceLegendItem(
+                          color: AppTheme.primaryColor,
+                          label: l10n.occupied,
+                        ),
+                        _SpaceLegendItem(
+                          color: Colors.orange.shade700,
+                          label: l10n.slotReserved,
+                        ),
+                      ],
                     ),
-                    for (final slot in availableSlots)
-                      ChoiceChip(
-                        label: Text(slot.code),
-                        selected: _selectedSlotId == slot.id,
-                        onSelected: (_) =>
-                            setState(() => _selectedSlotId = slot.id),
-                      ),
+                    const SizedBox(height: 12),
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final columns = (constraints.maxWidth / 108)
+                            .floor()
+                            .clamp(2, 4)
+                            .toInt();
+                        return GridView.builder(
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: columns,
+                                crossAxisSpacing: 10,
+                                mainAxisSpacing: 10,
+                                childAspectRatio: 1,
+                              ),
+                          itemCount: zone.slots.length + 1,
+                          itemBuilder: (context, index) {
+                            if (index == 0) {
+                              return _ParkingSpaceCard(
+                                code: l10n.autoAssign,
+                                type: l10n.parkingSlotLabel,
+                                status: l10n.available,
+                                statusColor: AppTheme.primaryColor,
+                                icon: Icons.auto_awesome_rounded,
+                                selected: _selectedSlotId == null,
+                                available: true,
+                                onTap: () =>
+                                    setState(() => _selectedSlotId = null),
+                              );
+                            }
+
+                            final slot = zone.slots[index - 1];
+                            final status = slot.status.toLowerCase();
+                            final isAvailable =
+                                slot.isAvailable && slot.id.isNotEmpty;
+                            final statusColor = switch (status) {
+                              'available' => AppTheme.successColor,
+                              'reserved' => Colors.orange.shade700,
+                              'occupied' => AppTheme.primaryColor,
+                              _ => AppTheme.textSecondary,
+                            };
+                            final type = slot.type.toLowerCase();
+                            final icon =
+                                type.contains('electric') || type == 'ev'
+                                ? Icons.bolt_rounded
+                                : type.contains('accessible') ||
+                                      type == 'disabled'
+                                ? Icons.accessible_rounded
+                                : Icons.local_parking_rounded;
+                            return _ParkingSpaceCard(
+                              code: slot.code,
+                              type: l10n.slotTypeLabel(slot.type),
+                              status: switch (status) {
+                                'available' => l10n.available,
+                                'occupied' => l10n.occupied,
+                                'reserved' => l10n.slotReserved,
+                                _ => l10n.slotUnavailable,
+                              },
+                              statusColor: statusColor,
+                              icon: icon,
+                              selected: _selectedSlotId == slot.id,
+                              available: isAvailable,
+                              onTap: () =>
+                                  setState(() => _selectedSlotId = slot.id),
+                            );
+                          },
+                        );
+                      },
+                    ),
                   ],
                 ),
               const SizedBox(height: 12),
               Text(
-                'Space availability is checked again when you start parking.',
+                l10n.spaceAvailabilityRechecked,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: AppTheme.textSecondary),
@@ -405,7 +482,7 @@ class _RateCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Current hourly rate',
+                  AppLocalizations.of(context).currentHourlyRate,
                   style: Theme.of(context).textTheme.bodySmall?.copyWith(
                     color: AppTheme.textSecondary,
                     fontWeight: FontWeight.w700,
@@ -422,11 +499,13 @@ class _RateCard extends StatelessWidget {
                   TextButton(
                     onPressed: onRetryRate,
                     style: TextButton.styleFrom(padding: EdgeInsets.zero),
-                    child: const Text('Price unavailable · Retry'),
+                    child: Text(
+                      AppLocalizations.of(context).priceUnavailableRetry,
+                    ),
                   )
                 else
                   Text(
-                    '${formatZoneCurrency(context, amount: rate!.hourlyRate, currencyCode: zone.currencyCode, currencySymbol: zone.currencySymbol)} / hour',
+                    '${formatZoneCurrency(context, amount: rate!.hourlyRate, currencyCode: zone.currencyCode, currencySymbol: zone.currencySymbol)} / ${AppLocalizations.of(context).perHour}',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
                       color: AppTheme.primaryDark,
                       fontWeight: FontWeight.w900,
@@ -436,14 +515,160 @@ class _RateCard extends StatelessWidget {
             ),
           ),
           if (rate?.isDynamic == true)
-            const Tooltip(
-              message: 'Price may change based on demand or time.',
+            Tooltip(
+              message: AppLocalizations.of(context).dynamicRateTooltip,
               child: Icon(Icons.bolt_rounded, color: AppTheme.accentColor),
             ),
         ],
       ),
     );
   }
+}
+
+class _ParkingSpaceCard extends StatelessWidget {
+  const _ParkingSpaceCard({
+    required this.code,
+    required this.type,
+    required this.status,
+    required this.statusColor,
+    required this.icon,
+    required this.selected,
+    required this.available,
+    required this.onTap,
+  });
+
+  final String code;
+  final String type;
+  final String status;
+  final Color statusColor;
+  final IconData icon;
+  final bool selected;
+  final bool available;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final foreground = available ? statusColor : AppTheme.textSecondary;
+    final background = selected
+        ? AppTheme.primaryColor.withValues(alpha: 0.1)
+        : available
+        ? statusColor.withValues(alpha: 0.055)
+        : AppTheme.textSecondary.withValues(alpha: 0.06);
+    return Semantics(
+      button: available,
+      selected: selected,
+      label: '$code, $type, $status',
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(18),
+        child: InkWell(
+          onTap: available ? onTap : null,
+          borderRadius: BorderRadius.circular(18),
+          child: Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: selected
+                    ? AppTheme.primaryColor
+                    : statusColor.withValues(alpha: available ? 0.42 : 0.2),
+                width: selected ? 2 : 1,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(icon, size: 18, color: foreground),
+                    const Spacer(),
+                    if (selected)
+                      const Icon(
+                        Icons.check_circle_rounded,
+                        size: 18,
+                        color: AppTheme.primaryColor,
+                      ),
+                  ],
+                ),
+                const Spacer(),
+                Text(
+                  code,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: available
+                        ? AppTheme.textPrimary
+                        : AppTheme.textSecondary,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+                Text(
+                  type,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: AppTheme.textSecondary,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Row(
+                  children: [
+                    Container(
+                      width: 7,
+                      height: 7,
+                      decoration: BoxDecoration(
+                        color: foreground,
+                        shape: BoxShape.circle,
+                      ),
+                    ),
+                    const SizedBox(width: 5),
+                    Expanded(
+                      child: Text(
+                        status,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                          color: foreground,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpaceLegendItem extends StatelessWidget {
+  const _SpaceLegendItem({required this.color, required this.label});
+
+  final Color color;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Container(
+        width: 8,
+        height: 8,
+        decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+      ),
+      const SizedBox(width: 6),
+      Text(
+        label,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppTheme.textSecondary,
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+    ],
+  );
 }
 
 class _AutoAssignNotice extends StatelessWidget {
@@ -457,12 +682,12 @@ class _AutoAssignNotice extends StatelessWidget {
       borderRadius: BorderRadius.circular(17),
       border: Border.all(color: AppTheme.borderColor),
     ),
-    child: const Row(
+    child: Row(
       children: [
-        Icon(Icons.info_outline_rounded, color: AppTheme.primaryColor),
-        SizedBox(width: 10),
+        const Icon(Icons.info_outline_rounded, color: AppTheme.primaryColor),
+        const SizedBox(width: 10),
         Expanded(
-          child: Text('Spaces at this location are assigned automatically.'),
+          child: Text(AppLocalizations.of(context).spacesAssignedAutomatically),
         ),
       ],
     ),
@@ -492,7 +717,7 @@ class _LoadError extends StatelessWidget {
           const SizedBox(height: 12),
           FilledButton.tonal(
             onPressed: onRetry,
-            child: const Text('Try again'),
+            child: Text(AppLocalizations.of(context).tryAgain),
           ),
         ],
       ),

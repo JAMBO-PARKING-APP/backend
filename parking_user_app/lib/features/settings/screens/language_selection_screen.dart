@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:parking_user_app/core/localizations.dart';
 import 'package:parking_user_app/core/settings_provider.dart';
 import 'package:provider/provider.dart';
 
@@ -10,33 +11,39 @@ class LanguageSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final settings = context.watch<SettingsProvider>();
+    final l10n = AppLocalizations.of(context);
     return Scaffold(
-      appBar: allowBack ? AppBar(title: const Text('Language')) : null,
+      appBar: allowBack ? AppBar(title: Text(l10n.chooseLanguage)) : null,
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(20),
           children: [
             Text(
-              'Choose your language',
+              l10n.chooseLanguage,
               style: Theme.of(context).textTheme.headlineMedium,
             ),
             const SizedBox(height: 8),
-            const Text('You can change this later from your profile.'),
+            Text(l10n.languageCanChange),
             const SizedBox(height: 16),
-            ...SettingsProvider.languageNames.entries.map(
-              (entry) => Card(
-                child: RadioListTile<String>(
-                  value: entry.key,
-                  groupValue: settings.currentLocale.languageCode,
-                  title: Text(entry.value),
-                  onChanged: (code) async {
-                    if (code == null) return;
-                    await settings.setLanguage(Locale(code));
-                    if (allowBack && context.mounted) {
-                      Navigator.of(context).pop();
-                    }
-                  },
-                ),
+            RadioGroup<String>(
+              groupValue: settings.currentLocale.languageCode,
+              onChanged: (code) async {
+                if (code == null) return;
+                await settings.setLanguage(Locale(code));
+                if (allowBack && context.mounted) {
+                  Navigator.of(context).pop();
+                }
+              },
+              child: Column(
+                children: [
+                  for (final entry in SettingsProvider.languageNames.entries)
+                    Card(
+                      child: RadioListTile<String>(
+                        value: entry.key,
+                        title: Text(entry.value),
+                      ),
+                    ),
+                ],
               ),
             ),
           ],

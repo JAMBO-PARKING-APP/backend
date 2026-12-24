@@ -35,7 +35,8 @@
             </thead>
             <tbody id="zoneTableBody">
                 {% for zone in zones %}
-                <tr data-zone-id="{{ zone.id }}">
+                <tr data-zone-id="{{ zone.id }}"
+                    data-live-status-url="{% url 'zone-live-status-ajax' zone_id=zone.pk %}">
                     <td>
                         <div class="d-flex align-items-center">
                             {% if zone.zone_image %}
@@ -55,9 +56,11 @@
                     </td>
                     <td>
                         <div>
-                            <i class="bi bi-geo-alt text-primary me-1"></i>
-                            <span class="fw-medium text-dark">{{ zone.latitude|floatformat:4 }}</span>,
-                            <span class="fw-medium text-dark">{{ zone.longitude|floatformat:4 }}</span>
+                            <a class="zone-coordinate-link" href="{% url 'zone-map' %}?zone={{ zone.pk }}">
+                                <i class="bi bi-geo-alt text-primary me-1"></i>
+                                <span class="fw-medium">{{ zone.latitude|floatformat:4 }}</span>,
+                                <span class="fw-medium">{{ zone.longitude|floatformat:4 }}</span>
+                            </a>
                             <br>
                             <small class="text-muted">{{ zone.radius_meters }}{% trans "m radius" %}</small>
                         </div>
@@ -79,7 +82,7 @@
                         </div>
                     </td>
                     <td>
-                        <div class="fw-bold text-success">${{ zone.hourly_rate }}/{% trans "hr" %}</div>
+                        <div class="fw-bold text-success">{{ zone.currency_symbol }}{{ zone.hourly_rate|floatformat:2 }}/{% trans "hr" %}</div>
                         <small class="text-muted">{% trans "Max" %} {{ zone.max_duration_hours }}{% trans "h" %}</small>
                     </td>
                     <td>
@@ -89,15 +92,23 @@
                         </span>
                     </td>
                     <td>
-                        <div class="btn-group btn-group-sm">
-                            <button class="btn btn-outline-info" onclick="viewZoneDetails('{{ zone.id }}')"
-                                data-bs-toggle="tooltip" title="{% trans 'View Details' %}">
-                                <i class="bi bi-eye"></i>
+                        <div class="dropdown">
+                            <button class="row-action-trigger" type="button" data-bs-toggle="dropdown"
+                                aria-expanded="false" aria-label="{% trans 'Actions for' %} {{ zone.name }}">
+                                <i class="bi bi-three-dots-vertical"></i>
                             </button>
-                            <button class="btn btn-outline-primary" onclick="editZone('{{ zone.id }}')"
-                                data-bs-toggle="tooltip" title="{% trans 'Edit' %}">
-                                <i class="bi bi-pencil"></i>
-                            </button>
+                            <ul class="dropdown-menu dropdown-menu-end row-action-menu">
+                                <li><a class="dropdown-item" href="{% url 'zone-detail' zone.pk %}">
+                                    <i class="bi bi-eye"></i>{% trans "View details" %}
+                                </a></li>
+                                <li><button class="dropdown-item" type="button"
+                                    onclick="viewLiveStatus('{{ zone.id }}')">
+                                    <i class="bi bi-broadcast"></i>{% trans "Live status" %}
+                                </button></li>
+                                <li><a class="dropdown-item" href="{% url 'zone-edit' zone.pk %}">
+                                    <i class="bi bi-pencil"></i>{% trans "Edit zone" %}
+                                </a></li>
+                            </ul>
                         </div>
                     </td>
                 </tr>
@@ -139,7 +150,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <small class="text-muted me-auto">{% trans "Last updated:" %} <span id="lastUpdated">--</span></small>
+                <small class="text-muted me-auto">{% trans "Last updated:" %} <span id="lastUpdated" class="time-value">--</span></small>
                 <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">{% trans "Close" %}</button>
             </div>
         </div>
@@ -152,37 +163,48 @@
     let liveUpdateInterval;
     let currentLiveZoneId;
 
-    function viewZoneDetails(zoneId) {
-        window.location.href = `/zones/${zoneId}/`;
-    }
-
     function viewLiveStatus(zoneId) {
+        if (liveUpdateInterval) {
+            clearInterval(liveUpdateInterval);
+        }
         currentLiveZoneId = zoneId;
         const modal = new bootstrap.Modal(document.getElementById('liveStatusModal'));
         modal.show();
 
-        // Start live updates
         updateLiveStatus(zoneId);
         liveUpdateInterval = setInterval(() => updateLiveStatus(zoneId), 5000);
 
-        // Stop updates when modal is closed
         document.getElementById('liveStatusModal').addEventListener('hidden.bs.modal', function () {
             if (liveUpdateInterval) {
                 clearInterval(liveUpdateInterval);
                 liveUpdateInterval = null;
             }
-        });
+        }, { once: true });
     }
 
     function updateLiveStatus(zoneId) {
+        const zoneRow = document.querySelector(`#zoneTableBody [data-zone-id="${zoneId}"]`);
+        if (!zoneRow) return;
         showTopLoader();
 
-        // Fetch actual zone data
-        fetch(`/ajax/zones/${zoneId}/live-status/`)
-            .then(response => response.json())
+        fetch(zoneRow.dataset.liveStatusUrl)
+            .then(async response => {
+                const data = await response.json();
+                if (!response.ok) throw new Error(data.error || '{% trans "Unable to load zone status." %}');
+                return data;
+            })
             .then(data => {
                 document.getElementById('liveZoneName').textContent = data.zone_name;
-                document.getElementById('lastUpdated').textContent = new Date().toLocaleTimeString();
+                document.getElementById('lastUpdated').textContent = new Intl.DateTimeFormat(
+                    document.documentElement.lang || undefined,
+                    {
+                        hour: '2-digit',
+                        minute: '2-digit',
+                        second: '2-digit',
+                        timeZone: data.time_zone || 'Africa/Kampala',
+                        hourCycle: 'h23'
+                    }
+                ).format(new Date());
 
                 const occupancyRate = (data.occupied_slots / data.total_slots * 100).toFixed(1);
 
@@ -295,20 +317,16 @@
             })
             .catch(error => {
                 console.error('Error fetching live status:', error);
-                document.getElementById('liveStatusContent').innerHTML = `
-                <div class="alert alert-danger">
-                    <i class="bi bi-exclamation-circle me-2"></i>
-                    {% trans "Error loading live status. Please try again." %}
-                </div>
-            `;
+                const alert = document.createElement('div');
+                alert.className = 'alert alert-danger';
+                alert.setAttribute('role', 'alert');
+                alert.textContent = error.message || '{% trans "Error loading live status. Please try again." %}';
+                const content = document.getElementById('liveStatusContent');
+                content.replaceChildren(alert);
             })
             .finally(() => {
                 hideTopLoader();
             });
-    }
-
-    function editZone(zoneId) {
-        window.location.href = `/zones/${zoneId}/edit/`;
     }
 
     function viewVehicleByPlate(licensePlate) {
