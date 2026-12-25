@@ -47,7 +47,7 @@ class ParkingSessionProvider extends ChangeNotifier {
     }
   }
 
-  Future<bool> startSession({
+  Future<ParkingSession?> startSession({
     required String vehicleId,
     required String zoneId,
     required int durationMinutes,
@@ -67,7 +67,14 @@ class ParkingSessionProvider extends ChangeNotifier {
         'longitude': longitude,
       };
       if (slotId != null) data['slot_id'] = slotId;
-      await _api.post('user/parking/start/', data: data);
+      final response = await _api.post('user/parking/start/', data: data);
+      final payload = response.data;
+      if (payload is! Map || payload['session'] is! Map) {
+        throw const FormatException('The parking start response was invalid.');
+      }
+      final startedSession = ParkingSession.fromJson(
+        (payload['session'] as Map).cast<String, dynamic>(),
+      );
       await fetchSessions();
       AnalyticsService.logEvent(
         name: 'parking_started',
@@ -77,7 +84,7 @@ class ParkingSessionProvider extends ChangeNotifier {
           'success': true,
         },
       );
-      return true;
+      return startedSession;
     } catch (error) {
       AnalyticsService.logEvent(
         name: 'parking_started',
@@ -89,13 +96,23 @@ class ParkingSessionProvider extends ChangeNotifier {
       );
       _errorMessage = apiErrorMessage(error);
       notifyListeners();
-      return false;
+      return null;
     }
   }
 
   Future<bool> endSession(String sessionId) async {
     try {
-      await _api.post('user/parking/end/', data: {'session_id': sessionId});
+      final response = await _api.post(
+        'user/parking/end/',
+        data: {'session_id': sessionId},
+      );
+      final payload = response.data;
+      if (payload is Map && payload['session'] is Map) {
+        final endedSession = ParkingSession.fromJson(
+          (payload['session'] as Map).cast<String, dynamic>(),
+        );
+        _replaceSession(endedSession);
+      }
       await fetchSessions();
       AnalyticsService.logEvent(
         name: 'parking_ended',
@@ -108,6 +125,20 @@ class ParkingSessionProvider extends ChangeNotifier {
         parameters: const {'success': false},
       );
       _errorMessage = 'Unable to end parking: $error';
+      notifyListeners();
+      return false;
+    }
+  }
+
+  Future<bool> emailReceipt(String sessionId, {String locale = 'en'}) async {
+    try {
+      await _api.post(
+        'user/parking/sessions/$sessionId/receipt/',
+        data: {'locale': locale == 'de' ? 'de' : 'en'},
+      );
+      return true;
+    } catch (error) {
+      _errorMessage = apiErrorMessage(error);
       notifyListeners();
       return false;
     }
@@ -160,5 +191,18 @@ class ParkingSessionProvider extends ChangeNotifier {
       notifyListeners();
       return null;
     }
+  }
+
+  void _replaceSession(ParkingSession updated) {
+    var wasPresent = false;
+    _sessions = _sessions
+        .map((session) {
+          if (session.id != updated.id) return session;
+          wasPresent = true;
+          return updated;
+        })
+        .toList(growable: true);
+    if (!wasPresent) _sessions = [..._sessions, updated];
+    notifyListeners();
   }
 }

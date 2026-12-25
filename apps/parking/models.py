@@ -224,10 +224,7 @@ class Zone(RegionalModel, BaseModel):
 
     @property
     def is_reservable(self):
-        return self.supports_reservations and self.zone_type in {
-            ZoneType.PRIVATE,
-            ZoneType.EVENT,
-        }
+        return self.supports_reservations
 
     class Meta:
         ordering = ['name']

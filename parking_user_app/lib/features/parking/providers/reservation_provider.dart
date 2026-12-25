@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:parking_user_app/core/analytics_service.dart';
 import 'package:parking_user_app/core/api_error_message.dart';
 import 'package:parking_user_app/features/parking/models/reservation_model.dart';
+import 'package:parking_user_app/features/parking/models/parking_session_model.dart';
 import 'package:parking_user_app/features/parking/services/reservation_service.dart';
 
 class ReservationProvider with ChangeNotifier {
@@ -54,7 +55,7 @@ class ReservationProvider with ChangeNotifier {
     }
   }
 
-  Future<bool> startReservation(
+  Future<ParkingSession?> startReservation(
     String reservationId, {
     required double latitude,
     required double longitude,
@@ -62,17 +63,26 @@ class ReservationProvider with ChangeNotifier {
     _errorMessage = null;
     notifyListeners();
     try {
-      await _reservationService.startParkingFromReservation(
+      final response = await _reservationService.startParkingFromReservation(
         reservationId,
         latitude,
         longitude,
+      );
+      final session = response['session'];
+      if (session is! Map) {
+        throw const FormatException(
+          'The reservation start response was invalid.',
+        );
+      }
+      final startedSession = ParkingSession.fromJson(
+        session.cast<String, dynamic>(),
       );
       await fetchReservations();
       AnalyticsService.logEvent(
         name: 'reservation_started',
         parameters: const {'success': true},
       );
-      return true;
+      return startedSession;
     } catch (e) {
       AnalyticsService.logEvent(
         name: 'reservation_started',
@@ -80,7 +90,7 @@ class ReservationProvider with ChangeNotifier {
       );
       _errorMessage = apiErrorMessage(e);
       notifyListeners();
-      return false;
+      return null;
     }
   }
 

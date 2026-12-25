@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 {% load cache %}
 
 {% block title %}{% trans "Dashboard Overview" %}{% endblock %}
@@ -329,7 +330,7 @@
                         <tr class="activity-row">
                             <td class="ps-3"><span class="fw-bold small">{{ v.vehicle.license_plate }}</span></td>
                             <td><span class="small badge bg-danger-soft">{{ v.get_violation_type_display }}</span></td>
-                            <td class="fw-bold small">{{ currency_symbol }}{{ v.fine_amount }}</td>
+                            <td class="fw-bold small numeric-value">{{ v|currency_for:currency_symbol }} {{ v.fine_amount|floatformat:2 }}</td>
                             <td><span class="small text-muted">{{ v.created_at|timesince }}</span></td>
                             <td class="pe-3 text-end">
                                 <span class="badge {% if v.is_paid %}bg-success{% else %}bg-warning text-dark{% endif %}">{% if v.is_paid %}{% trans "Paid" %}{% else %}{% trans "Unpaid" %}{% endif %}</span>

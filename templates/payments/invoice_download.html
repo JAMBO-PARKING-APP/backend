@@ -1,3 +1,4 @@
+{% load custom_filters %}
 <!doctype html>
 <html lang="en">
 <head>
@@ -32,7 +33,7 @@
         <div><dt>Reserved from</dt><dd>{{ reservation.reserved_from|date:"j M Y, H:i" }}</dd></div>
         <div><dt>Reserved until</dt><dd>{{ reservation.reserved_until|date:"j M Y, H:i" }}</dd></div>
       {% endif %}
-      <div class="total"><dt>Total paid</dt><dd>{{ currency_symbol }} {{ transaction.amount }}</dd></div>
+      <div class="total"><dt>Total paid</dt><dd>{{ transaction|currency_for:currency_symbol }} {{ transaction.amount|floatformat:2 }}</dd></div>
       <div><dt>Reference</dt><dd>{{ transaction.id }}</dd></div>
     </dl>
   </main>

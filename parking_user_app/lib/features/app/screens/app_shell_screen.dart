@@ -165,7 +165,7 @@ class _AppShellScreenState extends State<AppShellScreen> {
       return;
     }
     final sessionProvider = context.read<ParkingSessionProvider>();
-    final success = await sessionProvider.startSession(
+    final startedSession = await sessionProvider.startSession(
       vehicleId: selection.vehicleId,
       zoneId: zone.id,
       slotId: selection.slotId,
@@ -173,13 +173,16 @@ class _AppShellScreenState extends State<AppShellScreen> {
       latitude: position.latitude,
       longitude: position.longitude,
     );
-    if (mounted) {
-      _showMessage(
-        success
-            ? l10n.parkingSessionStarted
-            : sessionProvider.errorMessage ?? l10n.couldNotStartSession,
-      );
+    if (!mounted) return;
+    if (startedSession == null) {
+      _showMessage(sessionProvider.errorMessage ?? l10n.couldNotStartSession);
+      return;
     }
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ParkingSessionDetailScreen(session: startedSession),
+      ),
+    );
   }
 
   Future<void> _startReservation(String reservationId) async {
@@ -195,19 +198,26 @@ class _AppShellScreenState extends State<AppShellScreen> {
     }
 
     final provider = context.read<ReservationProvider>();
-    final started = await provider.startReservation(
+    final startedSession = await provider.startReservation(
       reservationId,
       latitude: position.latitude,
       longitude: position.longitude,
     );
-    if (mounted) {
+    if (!mounted) return;
+    if (startedSession == null) {
       _showMessage(
-        started
-            ? l10n.parkingStarted
-            : context.read<ReservationProvider>().errorMessage ??
-                  l10n.couldNotStartParking,
+        context.read<ReservationProvider>().errorMessage ??
+            l10n.couldNotStartParking,
       );
+      return;
     }
+    await context.read<ParkingSessionProvider>().fetchSessions();
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => ParkingSessionDetailScreen(session: startedSession),
+      ),
+    );
   }
 
   Future<void> _locateNearbyZones() async {

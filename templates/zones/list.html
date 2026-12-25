@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Parking Zones - Smart Parking System" %}{% endblock %}
 {% block page_title %}{% trans "Parking Zones" %}{% endblock %}
@@ -82,7 +83,7 @@
                         </div>
                     </td>
                     <td>
-                        <div class="fw-bold text-success">{{ zone.currency_symbol }}{{ zone.hourly_rate|floatformat:2 }}/{% trans "hr" %}</div>
+                        <div class="fw-bold text-success numeric-value">{{ zone|currency_for:currency_symbol }} {{ zone.hourly_rate|floatformat:2 }}/{% trans "hr" %}</div>
                         <small class="text-muted">{% trans "Max" %} {{ zone.max_duration_hours }}{% trans "h" %}</small>
                     </td>
                     <td>

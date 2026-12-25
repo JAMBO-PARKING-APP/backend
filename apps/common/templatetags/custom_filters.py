@@ -25,3 +25,29 @@ def underscore_to_space(value):
     Example: "check_plate" -> "Check Plate"
     """
     return str(value).replace('_', ' ').title()
+
+
+@register.filter
+def currency_for(record, fallback=''):
+    if record is None:
+        return fallback
+
+    country = getattr(record, 'country', None)
+    if country is None:
+        for relation in (
+            'zone',
+            'parking_session',
+            'reservation',
+            'original_transaction',
+            'transaction',
+            'related_transaction',
+            'user',
+        ):
+            related = getattr(record, relation, None)
+            country = getattr(related, 'country', None) if related else None
+            if country is not None:
+                break
+
+    if country is not None:
+        return country.currency or country.currency_symbol or fallback
+    return fallback

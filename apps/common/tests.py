@@ -1,6 +1,7 @@
 from decimal import Decimal
 from uuid import uuid4
 
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -11,7 +12,7 @@ from apps.common.forms import UserAdminChangeForm, UserAdminCreateForm
 from apps.common.constants import TransactionStatus, UserRole, ViolationType
 from apps.enforcement.models import GuestParkingSession, OfficerLog, Violation
 from apps.notifications.models import ChatConversation, ChatMessage
-from apps.parking.models import Zone
+from apps.parking.models import ParkingSession, Zone
 from apps.payments.models import PaymentMethod, Refund, Transaction, WalletTransaction
 
 
@@ -201,6 +202,237 @@ class UserAdminDashboardTests(TestCase):
         self.assertContains(response, 'DETAIL123')
         self.assertContains(response, 'Parking sessions')
         self.assertContains(response, 'Account controls')
+
+    def test_user_detail_shows_each_wallet_balance_in_its_currency(self):
+        euro_country = Country.objects.create(
+            name='Euro Wallet Country',
+            iso_code='EU',
+            currency='EUR',
+            currency_symbol='€',
+            phone_code='+111',
+        )
+        kenya_country = Country.objects.create(
+            name='Kenya Wallet Country',
+            iso_code='KE',
+            currency='KES',
+            currency_symbol='KSh',
+            phone_code='+112',
+        )
+        Wallet.all_objects.create(
+            user=self.driver,
+            country=euro_country,
+            balance=Decimal('123.45'),
+        )
+        Wallet.all_objects.create(
+            user=self.driver,
+            country=kenya_country,
+            balance=Decimal('67.89'),
+        )
+
+        response = self.client.get(reverse('user-detail', kwargs={'pk': self.driver.pk}))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'EUR 123.45')
+        self.assertContains(response, 'KES 67.89')
+
+    def test_country_scope_is_searchable_and_theme_toggle_is_removed(self):
+        Country.objects.create(
+            name='Searchable Country',
+            iso_code='SC',
+            currency='EUR',
+            currency_symbol='€',
+            phone_code='+113',
+        )
+        cache.delete('available_countries')
+
+        response = self.client.get(reverse('user-list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'countryScopeOptions')
+        self.assertContains(response, 'Searchable Country (SC)')
+        self.assertContains(response, 'All countries')
+        self.assertNotContains(response, 'data-theme-toggle')
+
+        self.client.logout()
+        login_response = self.client.get(reverse('login'))
+        self.assertEqual(login_response.status_code, 200)
+        self.assertNotContains(login_response, 'data-theme-toggle')
+
+    def test_all_country_scope_overrides_the_admin_default_country(self):
+        admin_country = Country.objects.create(
+            name='Admin Home Country',
+            iso_code='AH',
+            currency='UGX',
+            currency_symbol='USh',
+            phone_code='+114',
+        )
+        other_country = Country.objects.create(
+            name='Other Scope Country',
+            iso_code='OS',
+            currency='EUR',
+            currency_symbol='€',
+            phone_code='+115',
+        )
+        self.admin.country = admin_country
+        self.admin.save(update_fields=['country'])
+        zone = Zone.objects.create(
+            name='Other Country Scope Zone',
+            hourly_rate=Decimal('10.00'),
+            latitude=Decimal('0.313600'),
+            longitude=Decimal('32.581100'),
+            total_slots=1,
+            country=other_country,
+        )
+        ParkingSession.objects.create(
+            vehicle=Vehicle.objects.create(user=self.driver, license_plate='SCOPE123'),
+            zone=zone,
+            planned_end_time=timezone.now() + timezone.timedelta(hours=1),
+            estimated_cost=Decimal('10.00'),
+        )
+
+        switch_response = self.client.post(
+            reverse('switch-country'),
+            {'country_id': '', 'next': reverse('session-list')},
+        )
+        response = self.client.get(reverse('session-list'))
+
+        self.assertRedirects(switch_response, reverse('session-list'))
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'Other Country Scope Zone')
+        self.assertTrue(self.client.session['all_countries_scope'])
+
+    def test_session_and_officer_log_dates_are_rendered_not_template_text(self):
+        zone = Zone.objects.create(
+            name='Session Date Zone',
+            hourly_rate=Decimal('10.00'),
+            latitude=Decimal('0.313600'),
+            longitude=Decimal('32.581100'),
+            total_slots=1,
+        )
+        vehicle = Vehicle.objects.create(user=self.driver, license_plate='DATE123')
+        ParkingSession.objects.create(
+            vehicle=vehicle,
+            zone=zone,
+            planned_end_time=timezone.now() + timezone.timedelta(hours=1),
+            estimated_cost=Decimal('10.00'),
+        )
+        OfficerLog.objects.create(
+            officer=self.admin,
+            action='session_test',
+            details={'message': 'Rendered timestamp check'},
+        )
+
+        sessions_response = self.client.get(reverse('session-list'))
+        logs_response = self.client.get(reverse('officer-logs'))
+
+        self.assertEqual(sessions_response.status_code, 200)
+        self.assertEqual(logs_response.status_code, 200)
+        self.assertNotContains(sessions_response, '{{ time')
+        self.assertNotContains(logs_response, '{{ log.created_at')
+
+    def test_session_revenue_is_grouped_by_currency_in_all_country_scope(self):
+        euro_country = Country.objects.create(
+            name='Session Revenue Europe',
+            iso_code='SE',
+            currency='EUR',
+            currency_symbol='€',
+            phone_code='+116',
+        )
+        kenya_country = Country.objects.create(
+            name='Session Revenue Kenya',
+            iso_code='SK',
+            currency='KES',
+            currency_symbol='KSh',
+            phone_code='+117',
+        )
+        payment_method = PaymentMethod.objects.create(
+            user=self.driver,
+            card_last_four='4242',
+            card_brand='Visa',
+        )
+        Transaction.all_objects.create(
+            user=self.driver,
+            country=euro_country,
+            amount=Decimal('12.34'),
+            payment_method=payment_method,
+            idempotency_key=str(uuid4()),
+            status=TransactionStatus.COMPLETED,
+        )
+        Transaction.all_objects.create(
+            user=self.driver,
+            country=kenya_country,
+            amount=Decimal('56.78'),
+            payment_method=payment_method,
+            idempotency_key=str(uuid4()),
+            status=TransactionStatus.COMPLETED,
+        )
+        session = self.client.session
+        session['all_countries_scope'] = True
+        session.save()
+
+        response = self.client.get(reverse('session-list'))
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'EUR 12.34')
+        self.assertContains(response, 'KES 56.78')
+        self.assertNotContains(response, 'UGX 69.12')
+
+    def test_zone_live_status_returns_zone_timezone(self):
+        country = Country.objects.create(
+            name='Timezone Test',
+            iso_code='TT',
+            currency='EUR',
+            currency_symbol='EUR',
+            phone_code='+999',
+            timezone='Europe/Berlin',
+        )
+        zone = Zone.objects.create(
+            name='Timezone Zone',
+            hourly_rate=Decimal('10.00'),
+            latitude=Decimal('0.313600'),
+            longitude=Decimal('32.581100'),
+            total_slots=1,
+            country=country,
+        )
+
+        response = self.client.get(
+            reverse('zone-live-status-ajax', kwargs={'zone_id': zone.pk}),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['time_zone'], 'Europe/Berlin')
+
+    def test_zone_live_status_includes_guest_sessions(self):
+        zone = Zone.objects.create(
+            name='Guest Live Status Zone',
+            hourly_rate=Decimal('10.00'),
+            latitude=Decimal('0.313600'),
+            longitude=Decimal('32.581100'),
+            total_slots=0,
+        )
+        ParkingSession.objects.create(
+            zone=zone,
+            guest_license_plate='GUEST123',
+            planned_end_time=timezone.now() + timezone.timedelta(hours=1),
+            estimated_cost=Decimal('10.00'),
+        )
+
+        response = self.client.get(
+            reverse('zone-live-status-ajax', kwargs={'zone_id': zone.pk}),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()['active_sessions'], 1)
+        self.assertEqual(response.json()['active_sessions_list'][0]['vehicle'], 'GUEST123')
+        self.assertEqual(response.json()['slots'][0]['vehicle'], 'GUEST123')
+
+    def test_zone_live_status_returns_json_error_for_missing_zone(self):
+        response = self.client.get(
+            reverse('zone-live-status-ajax', kwargs={'zone_id': uuid4()}),
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.json(), {'error': 'Zone not found'})
 
     def test_account_action_verifies_target_but_prevents_self_deactivation(self):
         response = self.client.post(

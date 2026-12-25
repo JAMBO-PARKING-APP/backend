@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{{ managed_user.full_name }} - {% trans "User Details" %}{% endblock %}
 {% block page_title %}{% trans "User Details" %}{% endblock %}
@@ -30,10 +31,16 @@
 </div>
 
 <div class="row g-3 mb-4">
-    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Wallet balance" %}</div><div class="h3 mb-0 mt-2">{{ currency_symbol }}{{ wallet_balance|floatformat:2 }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Wallet balances" %}</div><div class="wallet-balances mt-2">
+        {% for wallet in wallets %}<span class="wallet-balance-chip">{{ wallet|currency_for:currency_symbol }} {{ wallet.balance|floatformat:2 }}</span>{% endfor %}
+        {% if legacy_wallet_balance %}<span class="wallet-balance-chip">{{ managed_user|currency_for:currency_symbol }} {{ legacy_wallet_balance|floatformat:2 }}</span>{% endif %}
+        {% if not wallets and not legacy_wallet_balance %}<span class="wallet-balance-chip">{{ managed_user|currency_for:currency_symbol }} 0.00</span>{% endif %}
+    </div></div></div></div>
     <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Parking sessions" %}</div><div class="h3 mb-0 mt-2">{{ session_count }}</div><div class="small text-muted">{{ active_session_count }} {% trans "active" %}</div></div></div></div>
     <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Vehicles" %}</div><div class="h3 mb-0 mt-2">{{ vehicle_count }}</div></div></div></div>
-    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Completed transaction value" %}</div><div class="h3 mb-0 mt-2">{{ currency_symbol }}{{ total_spent|floatformat:2 }}</div></div></div></div>
+    <div class="col-6 col-xl-3"><div class="card metric-card h-100"><div class="card-body"><div class="text-muted small">{% trans "Completed transaction value" %}</div><div class="mt-2">
+        {% for total in total_spent_by_currency %}<div class="h6 mb-1 numeric-value">{{ total.currency }} {{ total.amount|floatformat:2 }}</div>{% empty %}<div class="h6 mb-0 numeric-value">{{ currency_symbol }} 0.00</div>{% endfor %}
+    </div></div></div></div>
 </div>
 
 <div class="row g-4">
@@ -163,7 +170,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead><tr><th>{% trans "Zone" %}</th><th>{% trans "Started" %}</th><th>{% trans "Cost" %}</th><th>{% trans "Status" %}</th></tr></thead>
                     <tbody>{% for session in parking_sessions %}
-                    <tr><td><a href="{% url 'session-detail' session.pk %}" class="text-decoration-none">{{ session.zone.name }}</a><div class="small text-muted">{{ session.vehicle.license_plate|default:session.guest_license_plate }}</div></td><td>{{ session.start_time|date:"M d, H:i" }}</td><td>{{ currency_symbol }}{{ session.final_cost|default:session.estimated_cost|floatformat:2 }}</td><td><span class="badge text-bg-light">{{ session.get_status_display }}</span></td></tr>
+                    <tr><td><a href="{% url 'session-detail' session.pk %}" class="text-decoration-none">{{ session.zone.name }}</a><div class="small text-muted">{{ session.vehicle.license_plate|default:session.guest_license_plate }}</div></td><td>{{ session.start_time|date:"M d, H:i" }}</td><td class="numeric-value">{{ session|currency_for:currency_symbol }} {{ session.final_cost|default:session.estimated_cost|floatformat:2 }}</td><td><span class="badge text-bg-light">{{ session.get_status_display }}</span></td></tr>
                     {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No parking sessions." %}</td></tr>{% endfor %}</tbody>
                 </table>
             </div>
@@ -176,7 +183,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Type" %}</th><th>{% trans "Fine" %}</th><th>{% trans "Payment" %}</th></tr></thead>
                     <tbody>{% for violation in violations %}
-                    <tr><td><a href="{% url 'violation-detail' violation.pk %}" class="text-decoration-none">{{ violation.created_at|date:"M d, Y" }}</a></td><td>{{ violation.get_violation_type_display }}</td><td>{{ currency_symbol }}{{ violation.fine_amount|floatformat:2 }}</td><td>{% if violation.is_paid %}<span class="badge text-bg-success">{% trans "Paid" %}</span>{% else %}<span class="badge text-bg-warning">{% trans "Unpaid" %}</span>{% endif %}</td></tr>
+                    <tr><td><a href="{% url 'violation-detail' violation.pk %}" class="text-decoration-none">{{ violation.created_at|date:"M d, Y" }}</a></td><td>{{ violation.get_violation_type_display }}</td><td class="numeric-value">{{ violation|currency_for:currency_symbol }} {{ violation.fine_amount|floatformat:2 }}</td><td>{% if violation.is_paid %}<span class="badge text-bg-success">{% trans "Paid" %}</span>{% else %}<span class="badge text-bg-warning">{% trans "Unpaid" %}</span>{% endif %}</td></tr>
                     {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No violations." %}</td></tr>{% endfor %}</tbody>
                 </table>
             </div>
@@ -193,7 +200,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Method" %}</th><th>{% trans "Status" %}</th></tr></thead>
                     <tbody>{% for transaction in transactions %}
-                    <tr><td><a href="{% url 'payment-detail' transaction.pk %}" class="text-decoration-none">{{ transaction.created_at|date:"M d, Y H:i" }}</a></td><td>{{ currency_symbol }}{{ transaction.amount|floatformat:2 }}</td><td>{{ transaction.payment_method|default:"—" }}</td><td>{{ transaction.get_status_display }}</td></tr>
+                    <tr><td><a href="{% url 'payment-detail' transaction.pk %}" class="text-decoration-none">{{ transaction.created_at|date:"M d, Y H:i" }}</a></td><td class="numeric-value">{{ transaction|currency_for:currency_symbol }} {{ transaction.amount|floatformat:2 }}</td><td>{{ transaction.payment_method|default:"—" }}</td><td>{{ transaction.get_status_display }}</td></tr>
                     {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No payment transactions." %}</td></tr>{% endfor %}</tbody>
                 </table>
             </div>
@@ -206,7 +213,7 @@
                 <table class="table table-hover align-middle mb-0">
                     <thead><tr><th>{% trans "Date" %}</th><th>{% trans "Activity" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Balance after" %}</th></tr></thead>
                     <tbody>{% for entry in wallet_transactions %}
-                    <tr><td>{{ entry.created_at|date:"M d, Y H:i" }}</td><td>{{ entry.get_transaction_type_display }}</td><td>{{ currency_symbol }}{{ entry.amount|floatformat:2 }}</td><td>{% if entry.closing_balance != None %}{{ currency_symbol }}{{ entry.closing_balance|floatformat:2 }}{% else %}—{% endif %}</td></tr>
+                    <tr><td>{{ entry.created_at|date:"M d, Y H:i" }}</td><td>{{ entry.get_transaction_type_display }}</td><td class="numeric-value">{{ entry|currency_for:currency_symbol }} {{ entry.amount|floatformat:2 }}</td><td class="numeric-value">{% if entry.closing_balance != None %}{{ entry|currency_for:currency_symbol }} {{ entry.closing_balance|floatformat:2 }}{% else %}—{% endif %}</td></tr>
                     {% empty %}<tr><td colspan="4" class="text-center text-muted py-4">{% trans "No wallet entries." %}</td></tr>{% endfor %}</tbody>
                 </table>
             </div>

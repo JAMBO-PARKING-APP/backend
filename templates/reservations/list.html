@@ -1,6 +1,7 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
 {% load static %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Reservations" %} | {% trans "Smart Parking" %}{% endblock %}
 {% block page_title %}{% trans "Parking Reservations" %}{% endblock %}
@@ -55,7 +56,7 @@
                                     {{ reservation.reserved_until|date:"SHORT_DATETIME_FORMAT" }}
                                 </div>
                             </td>
-                            <td>{{ currency_symbol|default:"$" }}{{ reservation.cost }}</td>
+                            <td class="numeric-value">{{ reservation|currency_for:currency_symbol }} {{ reservation.cost|floatformat:2 }}</td>
                             <td>
                                 {% if reservation.status == 'confirmed' %}
                                 <span class="badge bg-success-soft">{% trans "Confirmed" %}</span>

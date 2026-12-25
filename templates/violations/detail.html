@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Violation Details" %}{% endblock %}
 {% block page_title %}{% trans "Violation Details" %}{% endblock %}
@@ -27,7 +28,7 @@
                     <dt class="col-sm-4">{% trans "Officer" %}</dt>
                     <dd class="col-sm-8">{{ violation.officer.full_name|default:"—" }}</dd>
                     <dt class="col-sm-4">{% trans "Fine amount" %}</dt>
-                    <dd class="col-sm-8 fw-bold">{{ currency_symbol }}{{ violation.fine_amount }}</dd>
+                    <dd class="col-sm-8 fw-bold numeric-value">{{ violation|currency_for:currency_symbol }} {{ violation.fine_amount|floatformat:2 }}</dd>
                     <dt class="col-sm-4">{% trans "Description" %}</dt>
                     <dd class="col-sm-8">{{ violation.description|default:"—"|linebreaksbr }}</dd>
                     <dt class="col-sm-4">{% trans "Recorded location" %}</dt>

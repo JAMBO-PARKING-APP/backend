@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Session Details" %}{% endblock %}
 {% block page_title %}{% trans "Parking Session Details" %}{% endblock %}
@@ -31,9 +32,9 @@
                     <dt class="col-sm-4">{% trans "Profile" %}</dt>
                     <dd class="col-sm-8">{{ session.get_profile_type_display }}</dd>
                     <dt class="col-sm-4">{% trans "Estimated cost" %}</dt>
-                    <dd class="col-sm-8">{{ currency_symbol }}{{ session.estimated_cost|floatformat:2 }}</dd>
+                    <dd class="col-sm-8 numeric-value">{{ session|currency_for:currency_symbol }} {{ session.estimated_cost|floatformat:2 }}</dd>
                     <dt class="col-sm-4">{% trans "Final cost" %}</dt>
-                    <dd class="col-sm-8">{{ currency_symbol }}{{ session.final_cost|default:"-" }}</dd>
+                    <dd class="col-sm-8 numeric-value">{% if session.final_cost != None %}{{ session|currency_for:currency_symbol }} {{ session.final_cost|floatformat:2 }}{% else %}—{% endif %}</dd>
                     {% if session.user_note %}
                     <dt class="col-sm-4">{% trans "Note" %}</dt><dd class="col-sm-8">{{ session.user_note|linebreaksbr }}</dd>
                     {% endif %}
@@ -48,7 +49,7 @@
                     <thead class="table-light"><tr><th class="ps-3">{% trans "Transaction" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Status" %}</th><th class="pe-3">{% trans "Date" %}</th></tr></thead>
                     <tbody>
                         {% for transaction in session.transactions.all %}
-                        <tr><td class="ps-3"><code>{{ transaction.pk|truncatechars:14 }}</code></td><td>{{ currency_symbol }}{{ transaction.amount|floatformat:2 }}</td><td>{{ transaction.get_status_display }}</td><td class="pe-3">{{ transaction.created_at|date:"M d, H:i" }}</td></tr>
+                        <tr><td class="ps-3"><code>{{ transaction.pk|truncatechars:14 }}</code></td><td class="numeric-value">{{ transaction|currency_for:currency_symbol }} {{ transaction.amount|floatformat:2 }}</td><td>{{ transaction.get_status_display }}</td><td class="pe-3">{{ transaction.created_at|date:"M d, H:i" }}</td></tr>
                         {% empty %}
                         <tr><td colspan="4" class="text-center py-4 text-muted">{% trans "No payment transactions are linked to this session." %}</td></tr>
                         {% endfor %}
@@ -78,7 +79,7 @@
             <div class="card-header bg-white py-3"><h2 class="h6 fw-bold mb-0">{% trans "Related violations" %}</h2></div>
             <div class="list-group list-group-flush">
                 {% for violation in session.violations.all %}
-                <a class="list-group-item list-group-item-action" href="{% url 'violation-detail' pk=violation.pk %}">{{ violation.get_violation_type_display }} · {{ currency_symbol }}{{ violation.fine_amount }}</a>
+                <a class="list-group-item list-group-item-action" href="{% url 'violation-detail' pk=violation.pk %}">{{ violation.get_violation_type_display }} · {{ violation|currency_for:currency_symbol }} {{ violation.fine_amount|floatformat:2 }}</a>
                 {% empty %}
                 <div class="list-group-item text-muted small">{% trans "No violations linked to this session." %}</div>
                 {% endfor %}

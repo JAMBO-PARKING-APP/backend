@@ -5,7 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import TemplateView, View, ListView, DetailView, CreateView, UpdateView, DeleteView
 from django.contrib import messages
-from django.core.exceptions import PermissionDenied
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.conf import settings
 from django import forms
 from django.utils.translation import gettext as _
@@ -17,7 +17,7 @@ from rest_framework.decorators import api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework import status
-from django.db.models import Q, Count, Sum
+from django.db.models import Q, Count, Sum, Prefetch
 from django.db import transaction
 from django.db.models.functions import TruncDate
 from django.utils import timezone
@@ -31,7 +31,7 @@ import json
 from apps.common.constants import UserRole, CURRENCY_SYMBOLS, DEFAULT_CURRENCY, ParkingStatus, TransactionStatus
 from apps.common.utils import truncate_coord, get_user_local_time
 from .forms import UserAdminChangeForm, UserAdminCreateForm
-from .models import Country, SystemConfiguration, RegionalModel
+from .models import Country, SystemConfiguration, RegionalModel, get_current_country
 from apps.accounts.models import User, Vehicle
 from apps.parking.models import Zone, ParkingSlot, ParkingSession, Reservation
 from apps.payments.models import Transaction, PaymentMethod, Refund, Invoice, WalletTransaction, PaymentGatewayConfig
@@ -39,6 +39,12 @@ from apps.enforcement.models import Violation, ViolationEvidence, GuestParkingSe
 from apps.rewards.models import LoyaltyAccount, PointTransaction
 from apps.notifications.models import NotificationEvent, ChatConversation, ChatMessage
 from apps.accounts.models import Wallet
+
+
+def _active_country_id(request):
+    if request.session.get('all_countries_scope'):
+        return None
+    return request.session.get('selected_country_id') or getattr(get_current_country(), 'pk', None)
 
 
 class SystemConfigurationForm(forms.ModelForm):
@@ -431,15 +437,23 @@ class SwitchCountryView(AdminRequiredMixin, View):
     """View for superusers to switch their regional context manually."""
     def post(self, request):
         country_id = request.POST.get('country_id')
+        next_url = request.POST.get('next', 'dashboard')
         if country_id:
+            try:
+                country = Country.objects.filter(pk=country_id, is_active=True).first()
+            except (ValueError, ValidationError):
+                country = None
+            if country is None:
+                messages.error(request, _("Select an active country from the list."))
+                return redirect(next_url)
             request.session['selected_country_id'] = country_id
+            request.session.pop('all_countries_scope', None)
             messages.success(request, _("Regional context updated successfully."))
         else:
-            if 'selected_country_id' in request.session:
-                del request.session['selected_country_id']
-            messages.info(request, _("Default regional context restored."))
+            request.session.pop('selected_country_id', None)
+            request.session['all_countries_scope'] = True
+            messages.info(request, _("Showing all countries."))
         
-        next_url = request.POST.get('next', 'dashboard')
         return redirect(next_url)
 
 class UserListView(AdminRequiredMixin, ListView):
@@ -449,15 +463,20 @@ class UserListView(AdminRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = User.objects.all()
+        active_country = _active_country_id(self.request)
+        wallet_queryset = Wallet.all_objects.select_related('country').order_by('country__name')
+        if active_country:
+            wallet_queryset = wallet_queryset.filter(country_id=active_country)
+        queryset = User.objects.select_related('country').prefetch_related(
+            Prefetch('wallets', queryset=wallet_queryset, to_attr='dashboard_wallets')
+        )
         
         role = self.request.GET.get('role', '').strip()
         if role:
             queryset = queryset.filter(role=role)
             
-        selected_country_id = self.request.session.get('selected_country_id')
-        if selected_country_id:
-            queryset = queryset.filter(country_id=selected_country_id)
+        if active_country:
+            queryset = queryset.filter(country_id=active_country)
             
         search = self.request.GET.get('search', '').strip()
         if search:
@@ -495,28 +514,30 @@ class UserDetailView(AdminRequiredMixin, DetailView):
 
     def get_queryset(self):
         queryset = User.objects.all()
-        selected_country_id = self.request.session.get('selected_country_id')
-        if selected_country_id:
-            queryset = queryset.filter(country_id=selected_country_id)
+        active_country = _active_country_id(self.request)
+        if active_country:
+            queryset = queryset.filter(country_id=active_country)
         return queryset
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
         managed_user = self.object
-        selected_country_id = self.request.session.get('selected_country_id')
-        country_id = selected_country_id or managed_user.country_id
+        country_id = _active_country_id(self.request)
 
         vehicles = Vehicle.objects.filter(user=managed_user).order_by('-created_at')
         sessions = ParkingSession.objects.select_related(
-            'zone', 'parking_slot', 'vehicle'
+            'country', 'zone__country', 'parking_slot', 'vehicle'
         ).filter(vehicle__user=managed_user)
         violations = Violation.objects.select_related(
-            'zone', 'officer', 'vehicle'
+            'country', 'zone__country', 'officer', 'vehicle'
         ).filter(vehicle__user=managed_user)
         transactions = Transaction.objects.select_related(
-            'payment_method', 'parking_session__zone', 'reservation'
+            'country', 'payment_method', 'parking_session__zone', 'reservation'
         ).filter(user=managed_user)
-        wallet_transactions = WalletTransaction.objects.filter(user=managed_user)
+        wallet_transactions = WalletTransaction.objects.select_related('country').filter(user=managed_user)
+        wallets = Wallet.all_objects.select_related('country').filter(user=managed_user)
+        if country_id:
+            wallets = wallets.filter(country_id=country_id)
         notifications = NotificationEvent.objects.filter(user=managed_user)
         conversations = ChatConversation.objects.filter(user=managed_user)
         if country_id:
@@ -525,28 +546,46 @@ class UserDetailView(AdminRequiredMixin, DetailView):
             transactions = transactions.filter(country_id=country_id)
             wallet_transactions = wallet_transactions.filter(country_id=country_id)
 
-        country = Country.objects.filter(pk=country_id).first() if country_id else None
+        country = (
+            Country.objects.filter(pk=country_id).first()
+            if country_id else managed_user.country
+        )
         config = SystemConfiguration.get_config()
+        currency_symbol = (
+            (country.currency_symbol or country.currency)
+            if country else CURRENCY_SYMBOLS.get(config.currency, '$')
+        )
+        legacy_wallet_balance = managed_user.wallet_balance_legacy
+        if country_id and str(managed_user.country_id) != str(country_id):
+            legacy_wallet_balance = Decimal('0.00')
+        total_spent_by_currency = [
+            {
+                'currency': row['country__currency'] or currency_symbol,
+                'amount': row['total'],
+            }
+            for row in transactions.filter(
+                status=TransactionStatus.COMPLETED
+            ).values('country__currency').annotate(
+                total=Sum('amount')
+            ).order_by('country__currency')
+        ]
         context.update({
-            'currency_symbol': (
-                (country.currency_symbol or country.currency)
-                if country else CURRENCY_SYMBOLS.get(config.currency, '$')
-            ),
+            'currency_symbol': currency_symbol,
             'wallet_balance': (
                 Wallet.all_objects.filter(
                     user=managed_user, country_id=country_id
                 ).values_list('balance', flat=True).first() or Decimal('0.00')
                 if country_id else managed_user.wallet_balance_legacy
             ),
+            'wallets': wallets.order_by('country__name'),
+            'legacy_wallet_balance': legacy_wallet_balance,
             'assigned_zones': managed_user.assigned_zones.order_by('name'),
             'vehicles': vehicles[:10],
             'vehicle_count': vehicles.count(),
             'parking_sessions': sessions.order_by('-start_time')[:10],
             'session_count': sessions.count(),
             'active_session_count': sessions.filter(status=ParkingStatus.ACTIVE).count(),
-            'total_spent': transactions.filter(
-                status=TransactionStatus.COMPLETED
-            ).aggregate(total=Sum('amount'))['total'] or Decimal('0.00'),
+            'total_spent_by_currency': total_spent_by_currency,
             'transactions': transactions.order_by('-created_at')[:10],
             'transaction_count': transactions.count(),
             'violations': violations.order_by('-created_at')[:10],
@@ -568,8 +607,8 @@ class UserAccountActionView(AdminRequiredMixin, View):
             User.objects.select_for_update(),
             pk=pk,
         )
-        selected_country_id = request.session.get('selected_country_id')
-        if selected_country_id and str(managed_user.country_id) != str(selected_country_id):
+        active_country = _active_country_id(request)
+        if active_country and str(managed_user.country_id) != str(active_country):
             raise Http404
         if managed_user.pk == request.user.pk and request.POST.get('action') == 'deactivate':
             messages.error(request, _('You cannot deactivate your own account.'))
@@ -585,8 +624,8 @@ class UserAccountActionView(AdminRequiredMixin, View):
             if not (request.user.is_staff or request.user.is_superuser):
                 raise PermissionDenied
             country = managed_user.country
-            if not country and selected_country_id:
-                country = Country.objects.filter(pk=selected_country_id).first()
+            if not country and active_country:
+                country = Country.objects.filter(pk=active_country).first()
             if not country:
                 country = request.user.country
             amount = Decimal('10000.00')
@@ -1034,7 +1073,9 @@ class SessionListView(AdminRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = ParkingSession.objects.select_related('vehicle__user', 'zone', 'parking_slot')
+        queryset = ParkingSession.objects.select_related(
+            'country', 'vehicle__user', 'zone__country', 'parking_slot'
+        )
         search = self.request.GET.get('search', '').strip()
         if search:
             queryset = queryset.filter(
@@ -1055,13 +1096,30 @@ class SessionListView(AdminRequiredMixin, ListView):
         context = super().get_context_data(**kwargs)
         config = SystemConfiguration.get_config()
         context['currency_symbol'] = CURRENCY_SYMBOLS.get(config.currency, '$')
-        selected_country_id = self.request.session.get('selected_country_id')
+        active_country_id = _active_country_id(self.request)
         sessions = ParkingSession.objects.all()
         transactions = Transaction.objects.filter(status=TransactionStatus.COMPLETED)
-        if selected_country_id:
-            sessions = sessions.filter(country_id=selected_country_id)
-            transactions = transactions.filter(country_id=selected_country_id)
+        if active_country_id:
+            sessions = sessions.filter(country_id=active_country_id)
+            transactions = transactions.filter(country_id=active_country_id)
         today = timezone.localdate()
+        today_transactions = transactions.filter(created_at__date=today)
+        if active_country_id:
+            country = Country.objects.filter(pk=active_country_id).first()
+            revenue_today_by_currency = [{
+                'currency': country.currency if country else config.currency,
+                'amount': today_transactions.aggregate(total=Sum('amount'))['total'] or Decimal('0.00'),
+            }]
+        else:
+            revenue_today_by_currency = [
+                {
+                    'currency': row['country__currency'] or config.currency,
+                    'amount': row['total'],
+                }
+                for row in today_transactions.values('country__currency').annotate(
+                    total=Sum('amount')
+                ).order_by('country__currency')
+            ]
         context.update({
             'active_count': sessions.filter(status=ParkingStatus.ACTIVE).count(),
             'today_count': sessions.filter(created_at__date=today).count(),
@@ -1069,9 +1127,7 @@ class SessionListView(AdminRequiredMixin, ListView):
                 status=ParkingStatus.ACTIVE,
                 planned_end_time__lt=timezone.now(),
             ).count(),
-            'today_revenue': transactions.filter(
-                created_at__date=today,
-            ).aggregate(total=Sum('amount'))['total'] or 0,
+            'today_revenue_by_currency': revenue_today_by_currency,
             'now': timezone.now(),
         })
         return context
@@ -1102,7 +1158,8 @@ class PaymentListView(AdminRequiredMixin, ListView):
 
     def get_queryset(self):
         queryset = Transaction.objects.select_related(
-            'user', 'parking_session__zone', 'reservation', 'payment_method'
+            'country', 'user', 'parking_session__zone__country',
+            'reservation__zone__country', 'payment_method'
         ).order_by('-created_at')
         search = self.request.GET.get('search', '').strip()
         if search:
@@ -1702,7 +1759,11 @@ class ZoneLiveStatusAjaxView(AdminRequiredMixin, View):
                     slots_data.append({
                         'id': slot.slot_code or str(slot.id),
                         'status': 'occupied',
-                        'vehicle': session.vehicle.license_plate
+                        'vehicle': (
+                            session.vehicle.license_plate
+                            if session.vehicle_id
+                            else session.guest_license_plate or 'Guest'
+                        )
                     })
                 else:
                     slots_data.append({
@@ -1721,7 +1782,11 @@ class ZoneLiveStatusAjaxView(AdminRequiredMixin, View):
                         slots_data.append({
                             'id': f'S{i:02d}',
                             'status': 'occupied',
-                            'vehicle': session.vehicle.license_plate
+                            'vehicle': (
+                                session.vehicle.license_plate
+                                if session.vehicle_id
+                                else session.guest_license_plate or 'Guest'
+                            )
                         })
                     else:
                         slots_data.append({
@@ -1734,12 +1799,19 @@ class ZoneLiveStatusAjaxView(AdminRequiredMixin, View):
             for session in active_sessions:
                 duration = timezone.now() - session.start_time
                 hours, remainder = divmod(duration.total_seconds(), 3600)
-                minutes, _ = divmod(remainder, 60)
+                minutes = int(remainder // 60)
                 
-                local_start = get_user_local_time(session.vehicle.user, session.start_time)
+                local_start = get_user_local_time(
+                    session.vehicle.user if session.vehicle_id else None,
+                    session.start_time,
+                )
                 
                 active_sessions_list.append({
-                    'vehicle': session.vehicle.license_plate,
+                    'vehicle': (
+                        session.vehicle.license_plate
+                        if session.vehicle_id
+                        else session.guest_license_plate or 'Guest'
+                    ),
                     'slot': session.parking_slot.slot_code if session.parking_slot else 'N/A',
                     'start_time': local_start.strftime('%H:%M'),
                     'duration': f"{int(hours)}h {int(minutes)}m" if hours > 0 else f"{int(minutes)}m"
@@ -1902,7 +1974,7 @@ class GuestSessionListView(AdminRequiredMixin, ListView):
 
     def get_queryset(self):
         queryset = GuestParkingSession.objects.select_related(
-            'zone', 'parking_slot', 'officer'
+            'country', 'zone__country', 'zone', 'parking_slot', 'officer'
         ).order_by('-created_at')
         search = self.request.GET.get('search', '').strip()
         if search:
@@ -1928,10 +2000,10 @@ class GuestSessionListView(AdminRequiredMixin, ListView):
 
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)
-        selected_country_id = self.request.session.get('selected_country_id')
+        active_country_id = _active_country_id(self.request)
         queryset = GuestParkingSession.objects.all()
-        if selected_country_id:
-            queryset = queryset.filter(country_id=selected_country_id)
+        if active_country_id:
+            queryset = queryset.filter(country_id=active_country_id)
         context.update({
             'active_count': queryset.filter(status='active').count(),
             'overdue_count': queryset.filter(
@@ -2056,6 +2128,7 @@ class RefundListView(AdminRequiredMixin, ListView):
 
     def get_queryset(self):
         queryset = Refund.objects.select_related(
+            'country', 'original_transaction__country',
             'original_transaction__user', 'original_transaction__payment_method'
         ).order_by('-created_at')
         status_filter = self.request.GET.get('status')
@@ -2091,7 +2164,9 @@ class InvoiceListView(AdminRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = Invoice.objects.select_related('transaction__user').order_by('-created_at')
+        queryset = Invoice.objects.select_related(
+            'country', 'transaction__country', 'transaction__user'
+        ).order_by('-created_at')
         search = self.request.GET.get('search', '').strip()
         if search:
             queryset = queryset.filter(
@@ -2120,7 +2195,10 @@ class WalletTransactionListView(AdminRequiredMixin, ListView):
     paginate_by = 20
 
     def get_queryset(self):
-        queryset = WalletTransaction.objects.select_related('user').all()
+        queryset = WalletTransaction.objects.select_related(
+            'country', 'user', 'related_transaction__country',
+            'parking_session__zone__country'
+        ).all()
         user_id = self.request.GET.get('user_id')
         if user_id:
             queryset = queryset.filter(user_id=user_id)

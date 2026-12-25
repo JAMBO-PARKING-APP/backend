@@ -118,8 +118,15 @@ class DurationKnob extends StatelessWidget {
                     child: SizedBox(
                       width: dialSize,
                       height: dialSize,
-                      child: CustomPaint(
-                        painter: _DurationDialPainter(progress: progress),
+                      child: TweenAnimationBuilder<double>(
+                        tween: Tween<double>(end: progress),
+                        duration: const Duration(milliseconds: 110),
+                        curve: Curves.easeOutCubic,
+                        builder: (context, animatedProgress, _) => CustomPaint(
+                          painter: _DurationDialPainter(
+                            progress: animatedProgress,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -348,7 +355,43 @@ class _DurationDialPainter extends CustomPainter {
         ..strokeWidth = 2.5
         ..strokeCap = StrokeCap.round,
     );
-    canvas.drawCircle(center, 5, Paint()..color = AppTheme.primaryDark);
+    final knobBounds = Rect.fromCircle(center: center, radius: 34);
+    canvas.drawShadow(
+      Path()..addOval(knobBounds),
+      Colors.black.withValues(alpha: 0.2),
+      5,
+      true,
+    );
+    canvas.drawCircle(
+      center,
+      34,
+      Paint()
+        ..shader = const LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [Color(0xFFFFFFFF), Color(0xFFE8EEF3)],
+        ).createShader(knobBounds),
+    );
+    canvas.drawCircle(
+      center,
+      34,
+      Paint()
+        ..color = AppTheme.borderColor
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.2,
+    );
+    canvas.save();
+    canvas.translate(center.dx, center.dy);
+    canvas.rotate(thumbAngle);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(
+        const Rect.fromLTWH(-2.5, -25, 5, 18),
+        const Radius.circular(3),
+      ),
+      Paint()..color = AppTheme.primaryColor,
+    );
+    canvas.restore();
+    canvas.drawCircle(center, 4, Paint()..color = AppTheme.primaryDark);
     canvas.drawCircle(thumbCenter, 10, Paint()..color = Colors.white);
     canvas.drawCircle(thumbCenter, 7, Paint()..color = AppTheme.accentColor);
 

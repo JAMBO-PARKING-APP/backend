@@ -1,6 +1,7 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
 {% load static %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Wallet Transactions" %} | {% trans "Smart Parking" %}{% endblock %}
 {% block page_title %}{% trans "Wallet Transactions" %}{% endblock %}
@@ -66,8 +67,7 @@
                             <td>
                                 <span
                                     class="fw-bold {% if tx.amount > 0 and tx.transaction_type != 'payment' %}text-success{% else %}text-danger{% endif %}">
-                                    {% if tx.amount > 0 and tx.transaction_type != 'payment' %}+{% endif %}{{
-                                    currency_symbol }}{{ tx.amount }}
+                                    {% if tx.amount > 0 and tx.transaction_type != 'payment' %}+{% endif %}{{ tx|currency_for:currency_symbol }} {{ tx.amount|floatformat:2 }}
                                 </span>
                             </td>
                             <td>{{ tx.description }}</td>

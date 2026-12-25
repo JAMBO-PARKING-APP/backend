@@ -154,6 +154,25 @@ void main() {
     },
   );
 
+  test('active smart parking opens directly to the live session', () async {
+    final repository = DemoSmartParkingRepository();
+    final snapshot = await repository.load();
+    final started = await repository.startSession(
+      idempotencyKey: 'active-session-on-load',
+      zoneId: snapshot.zones.first.id,
+      vehicleId: snapshot.vehicles.first.id,
+      profileType: ParkingProfileType.private,
+      durationMinutes: 60,
+    );
+    final controller = SmartParkingController(repository);
+
+    await controller.load();
+
+    expect(controller.selectedSessionId, started.session!.id);
+    expect(controller.overlay, SmartParkingOverlay.receipt);
+    controller.dispose();
+  });
+
   testWidgets('smart parking drawer opens a localized activity overlay', (
     WidgetTester tester,
   ) async {
@@ -233,6 +252,36 @@ void main() {
     await tester.tapAt(dial.center + const Offset(96, 0));
 
     expect(changedMinutes, 150);
+  });
+
+  testWidgets('dragging the dial continuously adjusts duration', (
+    WidgetTester tester,
+  ) async {
+    int? changedMinutes;
+    await tester.pumpWidget(
+      _localizedApp(
+        Scaffold(
+          body: DurationKnob(
+            minutes: 60,
+            maxMinutes: 180,
+            onChanged: (value) => changedMinutes = value,
+          ),
+        ),
+      ),
+    );
+
+    final dial = tester.getRect(
+      find.byWidgetPredicate(
+        (widget) =>
+            widget is SizedBox && widget.width == 224 && widget.height == 224,
+      ),
+    );
+    await tester.dragFrom(
+      dial.center + const Offset(96, 0),
+      const Offset(-96, -96),
+    );
+
+    expect(changedMinutes, 91);
   });
 
   testWidgets('duration steppers adjust in five-minute increments', (
@@ -341,7 +390,7 @@ void main() {
     expect(hotel.description, 'Garage below the hotel.');
     expect(hotel.slots.single.code, 'A-01');
     expect(hotel.slots.single.isAvailable, isTrue);
-    expect(publicPaidZone.isReservable, isFalse);
+    expect(publicPaidZone.isReservable, isTrue);
   });
 
   test('parking session payload exposes rate and extension limit', () {
@@ -358,12 +407,14 @@ void main() {
       'max_duration_hours': 4,
       'currency': 'EUR',
       'currency_symbol': '€',
+      'qr_code_data': 'SPACEPARK:session-1',
     });
 
     expect(session.hourlyRate, 7.5);
     expect(session.maxDurationHours, 4);
     expect(session.canExtend, isTrue);
     expect(session.currencyCode, 'EUR');
+    expect(session.qrCodeData, 'SPACEPARK:session-1');
   });
 
   testWidgets('user app root can be built', (WidgetTester tester) async {

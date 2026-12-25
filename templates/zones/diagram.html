@@ -7,59 +7,72 @@
 {% block extra_css %}
 <style>
     .diagram-container {
-        position: relative;
-        border: 2px solid #dee2e6;
-        background: #f8f9fa;
-        overflow: hidden;
-        cursor: crosshair;
+        display: grid;
+        grid-template-columns: repeat(20, minmax(0, 1fr));
+        grid-template-rows: repeat(10, minmax(0, 1fr));
+        gap: 4px;
+        width: 100%;
+        aspect-ratio: 2 / 1;
+        padding: 10px;
+        border: 1px solid #dbe3ec;
+        border-radius: 12px;
+        background: #f4f7fb;
     }
 
     .grid-cell {
-        position: absolute;
-        width: 50px;
-        height: 50px;
-        border: 1px solid #e0e0e0;
         display: flex;
+        min-width: 0;
+        min-height: 0;
         align-items: center;
         justify-content: center;
-        font-size: 8px;
-        font-weight: bold;
+        overflow: hidden;
+        padding: 2px;
+        border: 1px solid #dce4ed;
+        border-radius: 5px;
+        font-size: clamp(7px, 0.75vw, 10px);
+        font-weight: 600;
+        line-height: 1;
         cursor: pointer;
-        transition: all 0.2s;
+        transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.15s ease;
     }
 
     .grid-cell.empty {
-        background: #f8f9fa;
-        color: #6c757d;
+        background: #fff;
+        color: #8793a2;
     }
 
     .grid-cell.slot {
-        background: #e3f2fd;
-        border: 2px solid #007bff;
-        color: #0056b3;
+        background: #e8f2ff;
+        border-color: #93baf0;
+        color: #1557a0;
     }
 
     .grid-cell.occupied {
-        background: #ffebee;
-        border: 2px solid #f44336;
-        color: #c62828;
+        background: #fff0ef;
+        border-color: #f1a9a3;
+        color: #a63028;
     }
 
     .grid-cell.route {
-        background: #fff3e0;
-        border: 2px solid #ff9800;
-        color: #f57c00;
+        background: #fff6df;
+        border-color: #edcf7e;
+        color: #916000;
     }
 
     .grid-cell:hover {
-        transform: scale(1.05);
+        transform: translateY(-1px);
         z-index: 10;
     }
 
+    .grid-cell:focus-visible {
+        outline: 2px solid #175cd3;
+        outline-offset: 1px;
+    }
+
     .toolbar {
-        background: white;
-        border: 1px solid #dee2e6;
-        border-radius: 0.375rem;
+        background: #fff;
+        border: 1px solid #e1e7ef;
+        border-radius: 12px;
         padding: 1rem;
         margin-bottom: 1rem;
     }
@@ -70,8 +83,15 @@
     }
 
     .tool-btn.active {
-        background-color: #007bff;
+        background-color: #175cd3;
         color: white;
+    }
+
+    @media (max-width: 575.98px) {
+        .diagram-container {
+            gap: 2px;
+            padding: 6px;
+        }
     }
 </style>
 {% endblock %}
@@ -80,10 +100,10 @@
 <div class="d-flex justify-content-between align-items-center mb-4">
     <div>
         <h3 class="mb-1">{{ zone.name }} - {% trans "Grid Editor" %}</h3>
-        <p class="text-muted mb-0">{% trans "150x150 grid system - Click cells to toggle between slot/route" %}</p>
+        <p class="text-muted mb-0">{% trans "20 × 10 layout. Select a tool, then choose cells to place slots or routes." %}</p>
     </div>
     <div>
-        <button class="btn btn-success me-2" onclick="saveGrid()">
+        <button class="btn btn-success me-2" onclick="saveGrid(event)">
             <i class="bi bi-save me-2"></i>{% trans "Save Changes" %}
         </button>
         <a href="{% url 'zone-list' %}" class="btn btn-outline-secondary">
@@ -129,7 +149,7 @@
         </div>
 
         <!-- Grid Canvas -->
-        <div class="diagram-container" id="gridCanvas" style="width: 1000px; height: 500px; position: relative;">
+        <div class="diagram-container" id="gridCanvas" role="group" aria-label="{% trans 'Parking slot layout' %}">
             <div class="text-center p-4" id="loadingMessage">
                 <div class="spinner-border text-primary" role="status">
                     <span class="visually-hidden">{% trans "Loading..." %}</span>
@@ -202,6 +222,7 @@
 <script>
     let currentMode = 'slot';
     let gridData = {};
+    let gridLabels = {};
     const gridWidth = 20;
     const gridHeight = 10;
     const zoneId = '{{ zone.id }}';
@@ -228,11 +249,11 @@
         const existingSlots = [
             {% for slot in slots %}
             {
-                id: '{{ slot.id }}',
-                code: '{{ slot.slot_code }}',
+                id: '{{ slot.id|escapejs }}',
+                code: '{{ slot.slot_code|escapejs }}',
                 x: {{ slot.diagram_x }},
                 y: {{ slot.diagram_y }},
-                status: '{{ slot.status }}'
+                status: '{{ slot.current_status|escapejs }}'
             }{% if not forloop.last %},{% endif %}
             {% endfor %}
         ];
@@ -243,27 +264,31 @@
             const col = Math.floor(slot.x / 50);
             const key = row + '-' + col;
             gridData[key] = slot.status === 'occupied' ? 'occupied' : 'slot';
+            gridLabels[key] = slot.code;
         });
         {% endif %}
 
     for (let row = 0; row < gridHeight; row++) {
         for (let col = 0; col < gridWidth; col++) {
-            const cell = document.createElement('div');
+            const cell = document.createElement('button');
+            cell.type = 'button';
             const key = row + '-' + col;
             const cellType = gridData[key] || 'empty';
 
             cell.className = 'grid-cell ' + cellType;
-            cell.style.left = (col * 50) + 'px';
-            cell.style.top = (row * 50) + 'px';
             cell.dataset.row = row;
             cell.dataset.col = col;
 
             if (cellType === 'slot') {
-                cell.textContent = 'S' + row + col;
+                cell.textContent = gridLabels[key] || 'S' + row + col;
             } else if (cellType === 'route') {
                 cell.textContent = '→';
+                cell.setAttribute('aria-label', "{% trans 'Route' %} " + (row + 1) + ", " + (col + 1));
             } else {
-                cell.textContent = row + '-' + col;
+                cell.textContent = (row + 1) + '-' + (col + 1);
+            }
+            if (cellType !== 'route') {
+                cell.setAttribute('aria-label', cell.textContent + ', ' + (row + 1) + ', ' + (col + 1));
             }
 
             cell.addEventListener('click', function () {
@@ -336,11 +361,15 @@
 
         if (type === 'slot') {
             cell.textContent = 'S' + row + col;
+            gridLabels[key] = cell.textContent;
         } else if (type === 'route') {
             cell.textContent = '→';
+            delete gridLabels[key];
         } else {
-            cell.textContent = row + '-' + col;
+            cell.textContent = (row + 1) + '-' + (col + 1);
+            delete gridLabels[key];
         }
+        cell.setAttribute('aria-label', cell.textContent + ', ' + (row + 1) + ', ' + (col + 1));
     }
 
     function updateStats() {
@@ -390,8 +419,8 @@
         updateStats();
     }
 
-    function saveGrid() {
-        const saveBtn = event.target;
+    function saveGrid(event) {
+        const saveBtn = event.currentTarget;
         saveBtn.disabled = true;
         saveBtn.innerHTML = '<span class="spinner-border spinner-border-sm me-2"></span>{% trans "Saving..." %}';
 

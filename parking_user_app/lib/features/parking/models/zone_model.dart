@@ -100,8 +100,7 @@ class Zone {
     );
   }
 
-  bool get isReservable =>
-      supportsReservations && {'private', 'event'}.contains(zoneType);
+  bool get isReservable => supportsReservations;
 
   Zone copyWith({
     String? id,

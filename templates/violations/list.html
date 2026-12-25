@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Violations" %} - {% trans "Smart Parking Admin" %}{% endblock %}
 {% block page_title %}{% trans "Parking Violations" %}{% endblock %}
@@ -141,7 +142,7 @@
                         </td>
                         <td>
                             <div class="fw-bold text-danger">
-                                {{ currency_symbol }}{{ violation.fine_amount }}
+                                {{ violation|currency_for:currency_symbol }} {{ violation.fine_amount|floatformat:2 }}
                             </div>
                         </td>
                         <td>

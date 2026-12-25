@@ -229,14 +229,14 @@
                 <tr>
                     <td>Parking Fee (at {{ session.zone.hourly_rate }}/hr)</td>
                     <td>{{ duration_hours }}</td>
-                    <td class="amount-col">{{ session.zone.country.currency_symbol }} {{ cost }}</td>
+                    <td class="amount-col">{{ session.zone.country.currency }} {{ cost }}</td>
                 </tr>
             </tbody>
         </table>
 
         <div class="summary-box">
             <div class="total">
-                Total Due: {{ session.zone.country.currency_symbol }} {{ cost }}
+                Total Due: {{ session.zone.country.currency }} {{ cost }}
             </div>
         </div>
         

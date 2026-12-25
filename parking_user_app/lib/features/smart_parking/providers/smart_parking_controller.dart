@@ -115,6 +115,17 @@ class SmartParkingController extends ChangeNotifier {
       zones = snapshot.zones;
       vehicles = snapshot.vehicles;
       sessions = snapshot.sessions;
+      final activeSession = sessions
+          .where(
+            (session) =>
+                session.status == ParkingSessionStatus.active &&
+                session.endAt.isAfter(DateTime.now()),
+          )
+          .firstOrNull;
+      if (selectedSessionId == null && activeSession != null) {
+        selectedSessionId = activeSession.id;
+        overlay = SmartParkingOverlay.receipt;
+      }
       paymentMethods = snapshot.paymentMethods;
       account = snapshot.account;
       profileType = snapshot.account.preferredProfile;

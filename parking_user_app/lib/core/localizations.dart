@@ -193,6 +193,8 @@ abstract class AppLocalizations {
   String get saveNote => 'Save note';
   String get emailReceipt => 'Email receipt';
   String get receiptQueued => 'Receipt email queued (demo).';
+  String get receiptSent => 'Receipt sent to your email.';
+  String sessionEndsAt(String time) => 'Ends at $time';
   String get account => 'Account';
   String get payments => 'Payments';
   String get vehicles => 'Vehicles';
@@ -944,6 +946,10 @@ class _GermanLocalizations extends AppLocalizations {
   String get emailReceipt => 'Quittung per E-Mail';
   @override
   String get receiptQueued => 'Quittungs-E-Mail vorgemerkt (Demo).';
+  @override
+  String get receiptSent => 'Quittung wurde an Ihre E-Mail-Adresse gesendet.';
+  @override
+  String sessionEndsAt(String time) => 'Endet um $time';
   @override
   String get account => 'Konto';
   @override

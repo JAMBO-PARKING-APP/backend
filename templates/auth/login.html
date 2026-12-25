@@ -6,7 +6,6 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="light dark">
     <title>{% trans "Login" %} | Space Park Admin</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -17,20 +16,7 @@
     <link href="{% static 'vendor/gentelella/gentelella.css' %}" rel="stylesheet">
     <link href="{% static 'css/gentelella-compat.css' %}" rel="stylesheet">
 
-    <script>
-        if (window.localStorage.getItem('theme') === 'dark') {
-            document.documentElement.dataset.theme = 'dark';
-        }
-    </script>
-
     <style>
-        .auth-theme-toggle {
-            position: fixed;
-            top: 20px;
-            right: 20px;
-            z-index: 10;
-        }
-
         .login-logo {
             width: 32px;
             height: 32px;
@@ -68,12 +54,6 @@
 </head>
 
 <body class="admin-shell">
-    <button class="btn btn-icon theme-toggle auth-theme-toggle" type="button" data-theme-toggle
-        aria-label="{% trans 'Toggle light and dark theme' %}" title="{% trans 'Toggle light and dark theme' %}">
-        <i class="bi bi-sun theme-icon-light"></i>
-        <i class="bi bi-moon-stars theme-icon-dark"></i>
-    </button>
-
     <main class="auth-page">
         <section class="auth-card" aria-labelledby="login-title">
             <div class="auth-brand">

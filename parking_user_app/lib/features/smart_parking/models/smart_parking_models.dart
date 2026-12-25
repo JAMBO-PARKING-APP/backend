@@ -136,6 +136,7 @@ class SmartParkingSession {
     required this.status,
     required this.pricing,
     this.note = '',
+    this.qrCodeData,
   });
 
   final String id;
@@ -147,12 +148,14 @@ class SmartParkingSession {
   final ParkingSessionStatus status;
   final SmartPricingBreakdown pricing;
   final String note;
+  final String? qrCodeData;
 
   SmartParkingSession copyWith({
     DateTime? endAt,
     ParkingSessionStatus? status,
     SmartPricingBreakdown? pricing,
     String? note,
+    String? qrCodeData,
   }) => SmartParkingSession(
     id: id,
     zoneId: zoneId,
@@ -163,6 +166,7 @@ class SmartParkingSession {
     status: status ?? this.status,
     pricing: pricing ?? this.pricing,
     note: note ?? this.note,
+    qrCodeData: qrCodeData ?? this.qrCodeData,
   );
 }
 

@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Invoices" %}{% endblock %}
 {% block page_title %}{% trans "Invoices" %}{% endblock %}
@@ -37,7 +38,7 @@
                     <td class="ps-3 fw-semibold">{{ invoice.invoice_number }}</td>
                     <td>{{ invoice.transaction.user.full_name }}<br><small class="text-muted">{{ invoice.transaction.user.phone }}</small></td>
                     <td><code>{{ invoice.transaction_id|truncatechars:14 }}</code></td>
-                    <td class="fw-semibold">{{ currency_symbol }}{{ invoice.transaction.amount|floatformat:2 }}</td>
+                    <td class="fw-semibold numeric-value">{{ invoice|currency_for:currency_symbol }} {{ invoice.transaction.amount|floatformat:2 }}</td>
                     <td><span class="badge {% if invoice.transaction.status == 'completed' %}bg-success{% elif invoice.transaction.status == 'failed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ invoice.transaction.get_status_display }}</span></td>
                     <td>{{ invoice.created_at|date:"M d, Y H:i" }}</td>
                     <td class="pe-3">

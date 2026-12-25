@@ -4,6 +4,7 @@
     min-height: 100vh;
     background: var(--body-bg);
     color: var(--text);
+    color-scheme: light;
     font-family: var(--font);
 }
 
@@ -158,7 +159,82 @@
     inset-inline-end: 0;
     z-index: 900;
     height: 56px;
-    padding: 0 24px;
+    padding: 0 16px;
+}
+
+.admin-shell .topbar > .container-fluid {
+    min-width: 0;
+    gap: 12px;
+    padding-inline: 0 !important;
+}
+
+.admin-shell .topbar-heading,
+.admin-shell .page-header-info {
+    min-width: 0;
+}
+
+.admin-shell .page-header-info .page-title {
+    max-width: 30vw;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.admin-shell .admin-navbar-actions {
+    min-width: 0;
+    gap: clamp(6px, 0.9vw, 12px) !important;
+}
+
+.admin-shell .topbar-search input {
+    width: clamp(145px, 17vw, 220px) !important;
+}
+
+.admin-shell .regional-context {
+    min-width: 0;
+}
+
+.admin-shell .regional-context form,
+.admin-shell .country-scope-control {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.admin-shell .region-select {
+    width: clamp(150px, 16vw, 205px);
+    min-width: 0;
+}
+
+.admin-shell .country-scope-submit {
+    flex: 0 0 34px;
+    height: 34px;
+    padding: 0;
+}
+
+.admin-shell .country-scope-badge {
+    display: inline-flex;
+    max-width: 160px;
+    min-height: 28px;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 9px;
+    border: 1px solid var(--border-color);
+    border-radius: 999px;
+    color: var(--text-secondary);
+    background: var(--bg-surface-secondary);
+    font-size: 0.75rem;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-shell .country-scope-badge span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.admin-shell .country-scope-badge i {
+    flex: 0 0 auto;
+    color: var(--primary);
 }
 
 .admin-shell .content-body {
@@ -279,6 +355,155 @@
 .admin-shell .numeric-value {
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+}
+
+.admin-shell .wallet-balances {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 5px;
+}
+
+.admin-shell .wallet-balance-chip {
+    display: inline-flex;
+    max-width: 100%;
+    align-items: center;
+    padding: 4px 7px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-sm);
+    color: var(--text);
+    background: var(--bg-surface-secondary);
+    font-size: 0.76rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.admin-shell .user-directory-table {
+    min-width: 900px;
+    table-layout: fixed;
+}
+
+.admin-shell .user-directory-table th:nth-child(1) { width: 25%; }
+.admin-shell .user-directory-table th:nth-child(2) { width: 15%; }
+.admin-shell .user-directory-table th:nth-child(3) { width: 12%; }
+.admin-shell .user-directory-table th:nth-child(4) { width: 12%; }
+.admin-shell .user-directory-table th:nth-child(5) { width: 17%; }
+.admin-shell .user-directory-table th:nth-child(6) { width: 11%; }
+.admin-shell .user-directory-table th:last-child { width: 8%; }
+
+.admin-shell .user-directory-table th:last-child,
+.admin-shell .user-directory-table td:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 2;
+    background-color: #fff;
+    box-shadow: -8px 0 12px rgb(31 42 55 / 8%);
+}
+
+.admin-shell .user-directory-table thead th:last-child {
+    z-index: 3;
+    background-color: #f8f9fa;
+}
+
+.admin-shell .user-directory-table tbody tr:hover > td:last-child {
+    background-color: var(--bs-table-hover-bg, #f8f9fa);
+}
+
+@media (max-width: 1199.98px) {
+    .admin-shell .user-directory-table {
+        min-width: 720px;
+    }
+
+    .admin-shell .user-directory-table th:nth-child(1) { width: 28%; }
+    .admin-shell .user-directory-table th:nth-child(2) { width: 17%; }
+    .admin-shell .user-directory-table th:nth-child(3) { width: 11%; }
+    .admin-shell .user-directory-table th:nth-child(4) { width: 12%; }
+    .admin-shell .user-directory-table th:nth-child(5) { width: 20%; }
+    .admin-shell .user-directory-table th:last-child { width: 12%; }
+
+    .admin-shell .user-directory-table th:nth-child(6),
+    .admin-shell .user-directory-table td:nth-child(6) {
+        display: none;
+    }
+
+    .admin-shell .user-directory-table td:nth-child(2) {
+        font-size: 0.875rem;
+        white-space: nowrap;
+    }
+}
+
+@media (max-width: 767.98px) {
+    .admin-shell .user-directory-table {
+        min-width: 0;
+    }
+
+    .admin-shell .user-directory-table th:nth-child(1) { width: 42%; }
+    .admin-shell .user-directory-table th:nth-child(4) { width: 20%; }
+    .admin-shell .user-directory-table th:nth-child(5) { width: 24%; }
+    .admin-shell .user-directory-table th:last-child { width: 14%; }
+
+    .admin-shell .user-directory-table th:nth-child(2),
+    .admin-shell .user-directory-table td:nth-child(2),
+    .admin-shell .user-directory-table th:nth-child(3),
+    .admin-shell .user-directory-table td:nth-child(3) {
+        display: none;
+    }
+}
+
+.admin-shell .session-table {
+    table-layout: fixed;
+}
+
+.admin-shell .session-table .session-col-vehicle { width: 16%; }
+.admin-shell .session-table .session-col-zone { width: 12%; }
+.admin-shell .session-table .session-col-slot { width: 8%; }
+.admin-shell .session-table .session-col-start { width: 15%; }
+.admin-shell .session-table .session-col-duration { width: 13%; }
+.admin-shell .session-table .session-col-status { width: 12%; }
+.admin-shell .session-table .session-col-cost { width: 14%; }
+.admin-shell .session-table .session-col-actions { width: 10%; }
+
+.admin-shell .session-table th,
+.admin-shell .session-table td {
+    padding: 10px 8px;
+    overflow-wrap: anywhere;
+}
+
+.admin-shell .session-table td .badge {
+    max-width: 100%;
+    white-space: normal;
+}
+
+.admin-shell .session-table td .numeric-value {
+    display: inline-block;
+    white-space: nowrap;
+}
+
+.admin-shell .session-table th:last-child,
+.admin-shell .session-table td:last-child {
+    position: sticky;
+    inset-inline-end: 0;
+    z-index: 2;
+    background-color: #fff;
+    box-shadow: -8px 0 12px rgb(31 42 55 / 8%);
+}
+
+.admin-shell .session-table thead th:last-child {
+    z-index: 3;
+    background-color: #f8f9fa;
+}
+
+@media (min-width: 1200px) {
+    .admin-shell .session-table-wrap {
+        overflow: visible;
+    }
+}
+
+@media (max-width: 1199.98px) {
+    .admin-shell .session-table {
+        min-width: 760px;
+    }
 }
 
 .admin-shell .footer-brand-logo {
@@ -566,15 +791,6 @@
     margin: 0;
 }
 
-.admin-shell .theme-toggle {
-    color: var(--text-secondary);
-}
-
-.admin-shell .theme-toggle:hover {
-    color: var(--primary);
-    background: var(--bg-surface-secondary);
-}
-
 @media (max-width: 992px) {
     .admin-shell .sidebar {
         transform: translateX(-100%);
@@ -594,6 +810,10 @@
         inset-inline-start: 0;
         padding: 0 12px;
     }
+
+    .admin-shell .page-header-info .page-title {
+        max-width: 28vw;
+    }
 }
 
 @media (max-width: 575.98px) {
@@ -602,8 +822,18 @@
     }
 
     .admin-shell .topbar .container-fluid {
-        padding-right: 0.5rem;
-        padding-left: 0.5rem;
+        padding-right: 0 !important;
+        padding-left: 0 !important;
+    }
+
+    .admin-shell .admin-navbar-actions {
+        gap: 4px !important;
+    }
+
+    .admin-shell .country-scope-badge {
+        max-width: 108px;
+        padding: 4px 7px;
+        font-size: 0.68rem;
     }
 
     .admin-shell .detail-list {

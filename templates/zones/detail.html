@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{{ zone.name }} - {% trans "Zone Details" %}{% endblock %}
 {% block page_title %}{% trans "Zone Details" %}: {{ zone.name }}{% endblock %}
@@ -80,7 +81,7 @@
             <div class="card-body">
                 <h6 class="text-muted mb-2">{% trans "Today's Revenue" %}</h6>
                 <div class="d-flex align-items-center justify-content-between">
-                    <h3 class="mb-0">{{ currency_symbol }}{{ today_revenue|floatformat:2 }}</h3>
+                    <h3 class="mb-0 numeric-value">{{ zone|currency_for:currency_symbol }} {{ today_revenue|floatformat:2 }}</h3>
                     <i class="bi bi-currency-dollar display-6 opacity-25"></i>
                 </div>
                 <small class="text-muted">{% trans "From sessions in this zone" %}</small>
@@ -187,7 +188,7 @@
             <div class="card-body">
                 <div class="mb-3">
                     <label class="text-muted small d-block">{% trans "Hourly Rate" %}</label>
-                    <div class="fw-bold h5 text-success">{{ currency_symbol }}{{ zone.hourly_rate }}/{% trans "hr" %}
+                    <div class="fw-bold h5 text-success numeric-value">{{ zone|currency_for:currency_symbol }} {{ zone.hourly_rate|floatformat:2 }}/{% trans "hr" %}
                     </div>
                 </div>
                 <div class="mb-3">
@@ -308,18 +309,39 @@
 
                 // Update Slot Grid
                 const grid = document.getElementById('slotGrid');
-                grid.innerHTML = `
-                    <div class="row g-2 justify-content-start">
-                        ${data.slots.map(slot => `
-                            <div class="col-auto">
-                                <div class="slot-box ${slot.status}" title="Slot ${slot.id}${slot.vehicle ? ' - ' + slot.vehicle : ''}" 
-                                     data-bs-toggle="tooltip" data-bs-placement="top">
-                                    ${slot.id}
-                                </div>
-                            </div>
-                        `).join('')}
-                    </div>
-                `;
+                if (data.slots.length) {
+                    const slotRow = document.createElement('div');
+                    slotRow.className = 'slot-grid';
+                    data.slots.forEach(slot => {
+                        const slotBox = document.createElement('div');
+                        const status = ['available', 'occupied', 'reserved'].includes(slot.status)
+                            ? slot.status
+                            : 'available';
+                        slotBox.className = `slot-box ${status}`;
+                        slotBox.title = `Slot ${slot.id}${slot.vehicle ? ' - ' + slot.vehicle : ''}`;
+                        slotBox.dataset.bsToggle = 'tooltip';
+                        slotBox.dataset.bsPlacement = 'top';
+                        slotBox.setAttribute('aria-label', slotBox.title);
+
+                        const label = document.createElement('span');
+                        label.className = 'slot-box-label';
+                        label.textContent = slot.id;
+                        slotBox.appendChild(label);
+                        if (status === 'occupied') {
+                            const vehicleIcon = document.createElement('i');
+                            vehicleIcon.className = 'bi bi-car-front-fill slot-car-icon';
+                            vehicleIcon.setAttribute('aria-hidden', 'true');
+                            slotBox.appendChild(vehicleIcon);
+                        }
+                        slotRow.appendChild(slotBox);
+                    });
+                    grid.replaceChildren(slotRow);
+                } else {
+                    const emptyMessage = document.createElement('p');
+                    emptyMessage.className = 'text-muted text-center my-2';
+                    emptyMessage.textContent = "{% trans 'No parking slots are configured for this zone.' %}";
+                    grid.replaceChildren(emptyMessage);
+                }
 
                 // Re-initialize tooltips
                 const tooltipTriggerList = [].slice.call(document.querySelectorAll('[data-bs-toggle="tooltip"]'));
@@ -365,21 +387,33 @@
     .slot-grid-container {
         max-height: 400px;
         overflow-y: auto;
-        padding-right: 10px;
+        padding: 14px;
+        border: 1px solid #e5eaf1;
+        border-radius: 12px;
+        background: #f7f9fc;
+    }
+
+    .slot-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(72px, 1fr));
+        gap: 10px;
     }
 
     .slot-box {
-        width: 45px;
-        height: 60px;
-        border-radius: 4px;
         display: flex;
+        position: relative;
+        width: 100%;
+        min-height: 64px;
         align-items: center;
         justify-content: center;
-        font-weight: bold;
-        font-size: 11px;
-        cursor: pointer;
-        transition: all 0.2s;
-        border: 2px solid transparent;
+        overflow: hidden;
+        padding: 8px;
+        border: 1px solid transparent;
+        border-radius: 10px;
+        font-size: 0.78rem;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
     }
 
     .slot-box.available {
@@ -389,21 +423,17 @@
     }
 
     .slot-box.occupied {
-        background-color: #f8d7da;
-        color: #842029;
-        border-color: #f5c2c7;
-        position: relative;
+        background-color: #fff0ef;
+        color: #a63028;
+        border-color: #f1c4c0;
     }
 
-    .slot-box.occupied::after {
-        content: "";
+    .slot-car-icon {
         position: absolute;
+        right: 7px;
         bottom: 5px;
-        width: 25px;
-        height: 12px;
-        background-color: #842029;
-        border-radius: 2px;
-        opacity: 0.3;
+        font-size: 0.7rem;
+        opacity: 0.55;
     }
 
     .slot-box.reserved {
@@ -413,9 +443,9 @@
     }
 
     .slot-box:hover {
-        transform: scale(1.1);
+        transform: translateY(-2px);
         z-index: 10;
-        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.1);
+        box-shadow: 0 5px 14px rgba(25, 45, 75, 0.14);
     }
 
     .slot-legend {

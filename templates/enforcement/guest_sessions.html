@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Guest Parking Sessions" %}{% endblock %}
 {% block page_title %}{% trans "Guest Parking Sessions" %}{% endblock %}
@@ -47,7 +48,7 @@
                     <td class="ps-3"><div class="fw-semibold">{{ guest.license_plate }}</div><small class="text-muted">{{ guest.driver_name }}{% if guest.driver_phone %} · {{ guest.driver_phone }}{% endif %}</small></td>
                     <td>{{ guest.zone.name }}<br><small class="text-muted">{{ guest.parking_slot.slot_code|default:"—" }}</small></td>
                     <td class="small">{{ guest.start_time|date:"M d, H:i" }}<br>{{ guest.planned_end_time|date:"M d, H:i" }}</td>
-                    <td>{{ guest.final_cost|default:guest.estimated_cost }}</td>
+                    <td class="numeric-value">{{ guest|currency_for:currency_symbol }} {{ guest.final_cost|default:guest.estimated_cost|floatformat:2 }}</td>
                     <td><span class="badge bg-light text-dark border">{{ guest.get_status_display }}</span><br><span class="badge mt-1 {% if guest.payment_status == 'completed' or guest.payment_status == 'free' %}bg-success{% elif guest.payment_status == 'failed' %}bg-danger{% else %}bg-warning text-dark{% endif %}">{{ guest.get_payment_status_display }}</span></td>
                     <td>{{ guest.officer.full_name }}</td>
                     <td class="pe-3">

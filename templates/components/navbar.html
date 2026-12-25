@@ -1,9 +1,9 @@
 {% load i18n %}
 {% load static %}
 
-<div class="d-flex align-items-center gap-3">
+<div class="admin-navbar-actions d-flex align-items-center gap-3">
             <!-- Global Search - Search-as-you-type potential -->
-            <div class="topbar-search d-none d-xl-block">
+            <div class="topbar-search d-none d-xxl-block">
                 <form class="input-group input-group-sm" method="get" action="{% url 'global-search' %}">
                     <span class="input-group-text bg-light border-0"><i class="bi bi-search text-muted"></i></span>
                     <input type="text" class="form-control bg-light border-0 px-2"
@@ -15,32 +15,50 @@
             <!-- Regional Context Switcher (Superuser/Admin only) -->
             {% if available_countries %}
             <div class="regional-context d-none d-md-block">
-                <form action="{% url 'switch-country' %}" method="post">
+                <form action="{% url 'switch-country' %}" method="post" data-country-scope-form>
                     {% csrf_token %}
                     <input type="hidden" name="next" value="{{ request.path }}">
-                    <select name="country_id" class="form-select form-select-sm region-select"
-                        onchange="this.form.submit()">
-                        <option value="">{% trans "Global / All Regions" %}</option>
+                    <input type="hidden" name="country_id"
+                        value="{% if not all_countries_scope %}{% if selected_country_id %}{{ selected_country_id }}{% elif current_country %}{{ current_country.pk }}{% endif %}{% endif %}"
+                        data-country-scope-id>
+                    <label class="visually-hidden" for="countryScopeInput">{% trans "Search country" %}</label>
+                    <div class="country-scope-control">
+                        <input id="countryScopeInput" type="search" class="form-control form-control-sm region-select"
+                            list="countryScopeOptions" autocomplete="off"
+                            data-country-scope-input
+                            data-invalid-message="{% trans 'Choose a country from the list.' %}"
+                            value="{% if all_countries_scope or not current_country %}{% trans 'All countries' %}{% else %}{{ current_country.flag_emoji }} {{ current_country.name }} ({{ current_country.iso_code }}){% endif %}"
+                            aria-label="{% trans 'Search or select country scope' %}">
+                        <datalist id="countryScopeOptions">
+                            <option value="{% trans 'All countries' %}" data-country-id=""></option>
                         {% for country in available_countries %}
-                        <option value="{{ country.id }}" {% if country.id|stringformat:"s" == selected_country_id|stringformat:"s" %}selected{% endif %}>
-                            {{ country.flag_emoji }} {{ country.name }}
-                        </option>
+                            <option value="{{ country.flag_emoji }} {{ country.name }} ({{ country.iso_code }})"
+                                data-country-id="{{ country.id }}"></option>
                         {% endfor %}
-                    </select>
+                        </datalist>
+                        <button class="btn btn-sm btn-light border country-scope-submit" type="submit"
+                            aria-label="{% trans 'Apply country scope' %}" title="{% trans 'Apply country scope' %}">
+                            <i class="bi bi-arrow-right"></i>
+                        </button>
+                    </div>
                 </form>
             </div>
             {% endif %}
+            <span class="country-scope-badge" title="{% trans 'Active data scope' %}">
+                <i class="bi bi-globe2" aria-hidden="true"></i>
+                <span>
+                    {% if all_countries_scope or not current_country %}
+                        {% trans "All countries" %}
+                    {% else %}
+                        {{ current_country.flag_emoji }} {{ current_country.name }}
+                    {% endif %}
+                </span>
+            </span>
 
             <!-- Notification Bell -->
             <a class="btn btn-icon position-relative" href="{% url 'notification-list' %}" aria-label="{% trans 'Open notifications' %}">
                 <i class="bi bi-bell"></i>
             </a>
-
-            <button class="btn btn-icon theme-toggle" type="button" data-theme-toggle
-                aria-label="{% trans 'Toggle light and dark theme' %}" title="{% trans 'Toggle light and dark theme' %}">
-                <i class="bi bi-sun theme-icon-light"></i>
-                <i class="bi bi-moon-stars theme-icon-dark"></i>
-            </button>
 
             <!-- Language Switcher -->
             <form action="{% url 'set_language' %}" method="post" class="d-none d-lg-block">

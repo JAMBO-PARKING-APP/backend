@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}
 {{ vehicle.license_plate }} - {% trans "Vehicle Details" %}
@@ -206,9 +207,9 @@
                                 <td>{{ session.duration_minutes }} {% trans "min" %}</td>
                                 <td>
                                     {% if session.final_cost %}
-                                    {{ currency_symbol }}{{ session.final_cost }}
+                                    {{ session|currency_for:currency_symbol }} {{ session.final_cost|floatformat:2 }}
                                     {% else %}
-                                    {{ currency_symbol }}{{ session.estimated_cost }}
+                                    {{ session|currency_for:currency_symbol }} {{ session.estimated_cost|floatformat:2 }}
                                     {% endif %}
                                 </td>
                                 <td>
@@ -255,7 +256,7 @@
                                 <td>{{ violation.get_violation_type_display }}</td>
                                 <td>{{ violation.zone.name|default:_("N/A") }}</td>
                                 <td>{{ violation.officer.full_name }}</td>
-                                <td>{{ currency_symbol }}{{ violation.fine_amount }}</td>
+                                <td class="numeric-value">{{ violation|currency_for:currency_symbol }} {{ violation.fine_amount|floatformat:2 }}</td>
                                 <td>
                                     {% if violation.is_paid %}
                                     <span class="badge bg-success">{% trans "Paid" %}</span>
@@ -294,7 +295,7 @@
                             {% for transaction in transactions %}
                             <tr>
                                 <td>{{ transaction.created_at|date:"M d, Y H:i" }}</td>
-                                <td>{{ currency_symbol }}{{ transaction.amount }}</td>
+                                <td class="numeric-value">{{ transaction|currency_for:currency_symbol }} {{ transaction.amount|floatformat:2 }}</td>
                                 <td>{{ transaction.payment_method.name|default:_("N/A") }}</td>
                                 <td>
                                     {% if transaction.parking_session %}

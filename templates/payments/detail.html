@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Transaction Details" %}{% endblock %}
 {% block page_title %}{% trans "Transaction Details" %}{% endblock %}
@@ -16,7 +17,7 @@
             <div class="card-body">
                 <dl class="row mb-0">
                     <dt class="col-sm-4">{% trans "Customer" %}</dt><dd class="col-sm-8">{{ transaction.user.full_name }} · {{ transaction.user.phone }}</dd>
-                    <dt class="col-sm-4">{% trans "Amount" %}</dt><dd class="col-sm-8 fw-bold">{{ currency_symbol }}{{ transaction.amount|floatformat:2 }}</dd>
+                    <dt class="col-sm-4">{% trans "Amount" %}</dt><dd class="col-sm-8 fw-bold numeric-value">{{ transaction|currency_for:currency_symbol }} {{ transaction.amount|floatformat:2 }}</dd>
                     <dt class="col-sm-4">{% trans "Payment rail" %}</dt><dd class="col-sm-8">{% if transaction.payment_method %}{{ transaction.payment_method.get_gateway_display }} · {{ transaction.payment_method.card_brand|title }}{% if transaction.payment_method.card_last_four %} ****{{ transaction.payment_method.card_last_four }}{% endif %}{% else %}{% trans "Not available" %}{% endif %}</dd>
                     {% if transaction.stripe_payment_intent_id %}
                     <dt class="col-sm-4">{% trans "Payment processor reference" %}</dt><dd class="col-sm-8"><code>{{ transaction.stripe_payment_intent_id }}</code></dd>
@@ -39,7 +40,7 @@
                     <thead class="table-light"><tr><th class="ps-3">{% trans "Date" %}</th><th>{% trans "Amount" %}</th><th>{% trans "Reason" %}</th><th class="pe-3">{% trans "Status" %}</th></tr></thead>
                     <tbody>
                         {% for refund in transaction.refunds.all %}
-                        <tr><td class="ps-3">{{ refund.created_at|date:"M d, Y H:i" }}</td><td>{{ currency_symbol }}{{ refund.amount|floatformat:2 }}</td><td>{{ refund.reason }}</td><td class="pe-3">{{ refund.get_status_display }}</td></tr>
+                        <tr><td class="ps-3">{{ refund.created_at|date:"M d, Y H:i" }}</td><td class="numeric-value">{{ refund|currency_for:currency_symbol }} {{ refund.amount|floatformat:2 }}</td><td>{{ refund.reason }}</td><td class="pe-3">{{ refund.get_status_display }}</td></tr>
                         {% empty %}
                         <tr><td colspan="4" class="text-center py-4 text-muted">{% trans "No refund requests for this transaction." %}</td></tr>
                         {% endfor %}

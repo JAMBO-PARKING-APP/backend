@@ -6,8 +6,11 @@ from unittest.mock import patch
 from django.contrib.auth import get_user_model
 from django.db import IntegrityError, transaction
 from django.test import SimpleTestCase, TestCase
+from django.urls import reverse
 from django.utils import timezone
+from rest_framework.test import APIClient
 
+from apps.accounts.models import Vehicle
 from apps.parking.models import ParkingCommand, Zone, ZoneType
 from apps.parking.serializers_v2 import (
     CreateReservationSerializer,
@@ -27,17 +30,59 @@ class ZoneReservationPolicyTests(SimpleTestCase):
             supports_reservations=supports_reservations,
         )
 
-    def test_public_paid_zones_are_not_reservable(self):
+    def test_reservations_are_controlled_by_the_zone_setting(self):
         zone = self.make_zone(ZoneType.COMPANY)
 
-        self.assertFalse(zone.is_reservable)
+        self.assertTrue(zone.is_reservable)
+        self.assertFalse(
+            self.make_zone(ZoneType.COMPANY, supports_reservations=False).is_reservable
+        )
 
-    def test_private_and_event_zones_require_reservations_enabled(self):
+    def test_private_and_event_zones_are_reservable_when_enabled(self):
         self.assertTrue(self.make_zone(ZoneType.PRIVATE).is_reservable)
         self.assertTrue(self.make_zone(ZoneType.EVENT).is_reservable)
         self.assertFalse(
             self.make_zone(ZoneType.EVENT, supports_reservations=False).is_reservable
         )
+
+
+class ReservationCreationTests(TestCase):
+    def test_enabled_zone_accepts_valid_reservation_through_api(self):
+        user = get_user_model().objects.create_user(
+            phone='+256700123457',
+            first_name='Reservation',
+            last_name='Driver',
+            password='test-password',
+        )
+        vehicle = Vehicle.objects.create(user=user, license_plate='RESERVE123')
+        zone = Zone.objects.create(
+            name='Reservation Enabled Company Zone',
+            hourly_rate=10,
+            latitude=0,
+            longitude=0,
+            total_slots=1,
+            zone_type=ZoneType.COMPANY,
+            supports_reservations=True,
+        )
+        starts_at = timezone.now() + timedelta(hours=1)
+        client = APIClient()
+        client.force_authenticate(user=user)
+
+        with patch('apps.parking.tasks.expire_reservation_task.apply_async'):
+            response = client.post(
+                reverse('create-reservation'),
+                {
+                    'vehicle_id': str(vehicle.pk),
+                    'zone_id': str(zone.pk),
+                    'reserved_from': starts_at.isoformat(),
+                    'reserved_until': (starts_at + timedelta(hours=1)).isoformat(),
+                },
+                format='json',
+            )
+
+        self.assertEqual(response.status_code, 201, response.data)
+        self.assertEqual(response.data['reservation']['status'], 'pending_payment')
+        self.assertEqual(zone.reservations.count(), 1)
 
 
 class ParkingDurationValidationTests(SimpleTestCase):

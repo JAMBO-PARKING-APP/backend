@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Users - Smart Parking Admin" %}{% endblock %}
 {% block page_title %}{% trans "User Management" %}{% endblock %}
@@ -49,7 +50,7 @@
 <div class="card">
     <div class="card-body p-0">
         <div class="table-responsive">
-            <table class="table table-hover mb-0">
+            <table class="table table-hover mb-0 user-directory-table">
                 <thead class="table-light">
                     <tr>
                         <th>{% trans "User" %}</th>
@@ -93,7 +94,16 @@
                             {% endif %}
                         </td>
                         <td>
-                            <span class="fw-bold">{{ currency_symbol }}{{ user.wallet_balance|floatformat:2 }}</span>
+                            <div class="wallet-balances">
+                                {% for wallet in user.dashboard_wallets %}
+                                <span class="wallet-balance-chip">{{ wallet|currency_for:currency_symbol }} {{ wallet.balance|floatformat:2 }}</span>
+                                {% endfor %}
+                                {% if user.wallet_balance_legacy %}
+                                <span class="wallet-balance-chip">{{ user|currency_for:currency_symbol }} {{ user.wallet_balance_legacy|floatformat:2 }}</span>
+                                {% elif not user.dashboard_wallets %}
+                                <span class="wallet-balance-chip">{{ user|currency_for:currency_symbol }} 0.00</span>
+                                {% endif %}
+                            </div>
                         </td>
                         <td>
                             <small class="text-muted">{{ user.created_at|date:"M d, Y" }}</small>

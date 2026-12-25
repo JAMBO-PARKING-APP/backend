@@ -28,6 +28,7 @@ class _ParkingSessionDetailScreenState
   Timer? _timer;
   bool _isEnding = false;
   bool _isExtending = false;
+  bool _isSendingReceipt = false;
 
   bool get _isActive =>
       _session.status.toLowerCase() == 'active' &&
@@ -150,8 +151,9 @@ class _ParkingSessionDetailScreenState
                             borderRadius: BorderRadius.circular(22),
                           ),
                           child: QrImageView(
-                            data:
-                                'ID: ${session.id}\nVEHICLE: ${session.vehiclePlate}',
+                            data: session.qrCodeData?.trim().isNotEmpty == true
+                                ? session.qrCodeData!
+                                : 'ID: ${session.id}\nVEHICLE: ${session.vehiclePlate}',
                             version: QrVersions.auto,
                             size: 202,
                             backgroundColor: Colors.white,
@@ -329,6 +331,22 @@ class _ParkingSessionDetailScreenState
                     : const Icon(Icons.stop_circle_outlined),
                 label: Text(_isEnding ? l10n.endingSession : l10n.endSession),
               ),
+            ] else ...[
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: _isSendingReceipt ? null : _emailReceipt,
+                icon: _isSendingReceipt
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : const Icon(Icons.email_outlined),
+                label: Text(l10n.emailReceipt),
+              ),
             ],
           ],
         ),
@@ -361,14 +379,45 @@ class _ParkingSessionDetailScreenState
     final provider = context.read<ParkingSessionProvider>();
     final ended = await provider.endSession(_session.id);
     if (!mounted) return;
-    setState(() => _isEnding = false);
+    setState(() {
+      _isEnding = false;
+      for (final session in provider.sessions) {
+        if (session.id == _session.id) {
+          _session = session;
+          break;
+        }
+      }
+    });
     if (!ended) {
       ScaffoldMessenger.of(
         context,
       ).showSnackBar(SnackBar(content: Text(l10n.couldNotEndSession)));
       return;
     }
-    Navigator.of(context).pop();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(l10n.sessionEnded)));
+  }
+
+  Future<void> _emailReceipt() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() => _isSendingReceipt = true);
+    final sent = await context.read<ParkingSessionProvider>().emailReceipt(
+      _session.id,
+      locale: Localizations.localeOf(context).languageCode,
+    );
+    if (!mounted) return;
+    setState(() => _isSendingReceipt = false);
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(
+          sent
+              ? l10n.receiptSent
+              : context.read<ParkingSessionProvider>().errorMessage ??
+                    l10n.operationFailed,
+        ),
+      ),
+    );
   }
 
   Future<void> _extendSession() async {

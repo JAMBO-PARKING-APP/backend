@@ -1,5 +1,6 @@
 {% extends 'base/base.html' %}
 {% load i18n %}
+{% load custom_filters %}
 
 {% block title %}{% trans "Parking Sessions" %} - {% trans "Smart Parking Admin" %}{% endblock %}
 {% block page_title %}{% trans "Parking Sessions" %}{% endblock %}
@@ -65,7 +66,13 @@
                 <div class="d-flex justify-content-between">
                     <div>
                         <h6 class="text-white-50">{% trans "Revenue Today" %}</h6>
-                        <h4 class="mb-0">{{ currency_symbol }}{{ today_revenue|floatformat:2 }}</h4>
+                        <h4 class="mb-0">
+                            {% for revenue in today_revenue_by_currency %}
+                            <span class="d-block numeric-value">{{ revenue.currency }} {{ revenue.amount|floatformat:2 }}</span>
+                            {% empty %}
+                            <span class="numeric-value">—</span>
+                            {% endfor %}
+                        </h4>
                     </div>
                     <i class="bi bi-currency-dollar display-6 text-white-50"></i>
                 </div>
@@ -92,8 +99,18 @@
         </div>
     </div>
     <div class="card-body p-0">
-        <div class="table-responsive">
-            <table class="table table-hover mb-0">
+        <div class="table-responsive session-table-wrap">
+            <table class="table table-hover mb-0 session-table">
+                <colgroup>
+                    <col class="session-col-vehicle">
+                    <col class="session-col-zone">
+                    <col class="session-col-slot">
+                    <col class="session-col-start">
+                    <col class="session-col-duration">
+                    <col class="session-col-status">
+                    <col class="session-col-cost">
+                    <col class="session-col-actions">
+                </colgroup>
                 <thead class="table-light">
                     <tr>
                         <th>{% trans "Vehicle" %}</th>
@@ -130,8 +147,7 @@
                             <div>
                                 {{ session.start_time|date:"M d, H:i" }}
                                 <br>
-                                <small class="text-muted">{% blocktrans with time=session.start_time|timesince %}{{ time
-                                    }} ago{% endblocktrans %}</small>
+                                <small class="text-muted">{% blocktrans with time=session.start_time|timesince %}{{ time }} ago{% endblocktrans %}</small>
                             </div>
                         </td>
                         <td>
@@ -161,9 +177,9 @@
                         <td>
                             <div>
                                 {% if session.final_cost %}
-                                <strong class="text-success">{{ currency_symbol }}{{ session.final_cost }}</strong>
+                                <strong class="text-success numeric-value">{{ session|currency_for:currency_symbol }} {{ session.final_cost|floatformat:2 }}</strong>
                                 {% else %}
-                                <span class="text-muted">{{ currency_symbol }}{{ session.estimated_cost }}</span>
+                                <span class="text-muted numeric-value">{{ session|currency_for:currency_symbol }} {{ session.estimated_cost|floatformat:2 }}</span>
                                 <br>
                                 <small class="text-muted">{% trans "Estimated" %}</small>
                                 {% endif %}
@@ -217,8 +233,7 @@
         {% endif %}
 
         <li class="page-item active">
-            <span class="page-link">{% blocktrans with number=page_obj.number total=page_obj.paginator.num_pages %}{{
-                number }} of {{ total }}{% endblocktrans %}</span>
+            <span class="page-link">{% blocktrans with number=page_obj.number total=page_obj.paginator.num_pages %}{{ number }} of {{ total }}{% endblocktrans %}</span>
         </li>
 
         {% if page_obj.has_next %}

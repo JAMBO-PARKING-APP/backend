@@ -16,6 +16,7 @@ import 'package:parking_user_app/features/smart_parking/services/api_smart_parki
 import 'package:parking_user_app/features/smart_parking/services/smart_parking_repository.dart';
 import 'package:parking_user_app/features/smart_parking/widgets/smart_radial_duration_picker.dart';
 import 'package:provider/provider.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 
 class SmartParkingScreen extends StatelessWidget {
   const SmartParkingScreen({
@@ -320,6 +321,11 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
   ) {
     final isHome = controller.overlay == SmartParkingOverlay.none;
     final isExpanded = controller.overlay != SmartParkingOverlay.none;
+    final isFullHeightOverlay = {
+      SmartParkingOverlay.activity,
+      SmartParkingOverlay.vehicles,
+      SmartParkingOverlay.receipt,
+    }.contains(controller.overlay);
     final availableHeight = MediaQuery.sizeOf(context).height;
     return Positioned(
       left: 0,
@@ -332,6 +338,8 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
           curve: Curves.easeOutCubic,
           height: isHome
               ? math.min(availableHeight * 0.48, 430)
+              : isFullHeightOverlay
+              ? math.min(availableHeight * 0.9, 760)
               : math.min(availableHeight * 0.78, 690),
           decoration: BoxDecoration(
             color: AppTheme.backgroundColor,
@@ -358,7 +366,12 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(18, 10, 12, 8),
+                padding: EdgeInsets.fromLTRB(
+                  18,
+                  isFullHeightOverlay ? 6 : 10,
+                  12,
+                  isFullHeightOverlay ? 4 : 8,
+                ),
                 child: Row(
                   children: [
                     if (!isHome)
@@ -375,7 +388,7 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
                     const SizedBox(width: 8),
                     Expanded(
                       child: Text(
-                        _overlayTitle(controller.overlay, l10n),
+                        _currentOverlayTitle(controller, l10n),
                         style: Theme.of(context).textTheme.titleMedium
                             ?.copyWith(fontWeight: FontWeight.w900),
                       ),
@@ -422,6 +435,19 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
         SmartParkingOverlay.account => l10n.account,
         SmartParkingOverlay.payments => l10n.payments,
       };
+
+  String _currentOverlayTitle(
+    SmartParkingController controller,
+    AppLocalizations l10n,
+  ) {
+    final session = controller.selectedSession;
+    if (controller.overlay == SmartParkingOverlay.receipt &&
+        session?.status == ParkingSessionStatus.active &&
+        session!.endAt.isAfter(DateTime.now())) {
+      return l10n.activeSession;
+    }
+    return _overlayTitle(controller.overlay, l10n);
+  }
 
   void _backFromOverlay(SmartParkingController controller) {
     switch (controller.overlay) {
@@ -1031,22 +1057,28 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
   ) {
     final session = controller.selectedSession;
     if (session == null) return _emptyZones(l10n, controller.closeOverlay);
-    final zone = controller.zones.firstWhere(
-      (item) => item.id == session.zoneId,
-      orElse: () => controller.zones.first,
-    );
-    final vehicle = controller.vehicles.firstWhere(
-      (item) => item.id == session.vehicleId,
-      orElse: () => controller.vehicles.first,
-    );
+    final zone = controller.zones
+        .where((item) => item.id == session.zoneId)
+        .firstOrNull;
+    final vehicle = controller.vehicles
+        .where((item) => item.id == session.vehicleId)
+        .firstOrNull;
+    if (session.status == ParkingSessionStatus.active &&
+        session.endAt.isAfter(DateTime.now())) {
+      return _activeSessionContent(controller, session, zone, vehicle, l10n);
+    }
     final locale = Localizations.localeOf(context).toLanguageTag();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _demoNotice(l10n),
-        const SizedBox(height: 10),
-        _InfoRow(label: l10n.chooseVehicle, value: vehicle.plate),
-        _InfoRow(label: l10n.chooseZone, value: '${zone.code} · ${zone.name}'),
+        _InfoRow(
+          label: l10n.chooseVehicle,
+          value: vehicle?.plate ?? session.vehicleId,
+        ),
+        _InfoRow(
+          label: l10n.chooseZone,
+          value: zone == null ? session.zoneId : '${zone.code} · ${zone.name}',
+        ),
         _InfoRow(
           label: l10n.parkingWindow,
           value:
@@ -1113,7 +1145,7 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
                   );
                   if (mounted) {
                     _showMessage(
-                      success ? l10n.receiptQueued : l10n.operationFailed,
+                      success ? l10n.receiptSent : l10n.operationFailed,
                     );
                   }
                 },
@@ -1125,22 +1157,138 @@ class _SmartParkingViewState extends State<_SmartParkingView> {
           icon: const Icon(Icons.support_agent_rounded),
           label: Text(l10n.requestSupport),
         ),
-        if (session.status == ParkingSessionStatus.active)
-          FilledButton.tonalIcon(
-            onPressed: controller.isSaving
-                ? null
-                : () => _stopSession(controller, session.id, l10n),
-            icon: const Icon(Icons.stop_circle_outlined),
-            label: Text(l10n.stopSession),
+      ],
+    );
+  }
+
+  Widget _activeSessionContent(
+    SmartParkingController controller,
+    SmartParkingSession session,
+    ParkingZone? zone,
+    SmartVehicle? vehicle,
+    AppLocalizations l10n,
+  ) {
+    final locale = Localizations.localeOf(context).toLanguageTag();
+    final endTime = DateFormat('HH:mm', locale).format(session.endAt.toLocal());
+    final qrData = session.qrCodeData?.trim().isNotEmpty == true
+        ? session.qrCodeData!
+        : session.id;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          decoration: BoxDecoration(
+            color: AppTheme.successColor.withValues(alpha: 0.08),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: AppTheme.successColor.withValues(alpha: 0.24),
+            ),
           ),
-        if (session.status == ParkingSessionStatus.active)
-          OutlinedButton.icon(
-            onPressed: controller.isSaving
-                ? null
-                : () => _extendSession(controller, session.id, l10n),
-            icon: const Icon(Icons.add_alarm_rounded),
-            label: Text(l10n.extendSession),
+          child: Row(
+            children: [
+              const Icon(
+                Icons.check_circle_rounded,
+                color: AppTheme.successColor,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  l10n.parkingIsActiveTitle,
+                  style: const TextStyle(
+                    color: AppTheme.successColor,
+                    fontWeight: FontWeight.w900,
+                  ),
+                ),
+              ),
+            ],
           ),
+        ),
+        const SizedBox(height: 12),
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: AppTheme.borderColor),
+          ),
+          child: Column(
+            children: [
+              Text(
+                l10n.timeRemaining,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: AppTheme.textSecondary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              const SizedBox(height: 4),
+              _SessionCountdown(
+                endAt: session.endAt,
+                onExpired: controller.load,
+              ),
+              const SizedBox(height: 4),
+              Text(
+                l10n.sessionEndsAt(endTime),
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTheme.textSecondary),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  border: Border.all(color: AppTheme.borderColor),
+                  borderRadius: BorderRadius.circular(18),
+                ),
+                child: QrImageView(
+                  data: qrData,
+                  version: QrVersions.auto,
+                  size: 190,
+                  backgroundColor: Colors.white,
+                  errorCorrectionLevel: QrErrorCorrectLevel.M,
+                ),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                l10n.showPassToOfficer,
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: AppTheme.textSecondary),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: 10),
+        _InfoRow(
+          label: l10n.chooseVehicle,
+          value: vehicle?.plate ?? session.vehicleId,
+        ),
+        _InfoRow(
+          label: l10n.chooseZone,
+          value: zone == null ? session.zoneId : '${zone.code} · ${zone.name}',
+        ),
+        _InfoRow(
+          label: l10n.billingProfile,
+          value: session.profileType == ParkingProfileType.business
+              ? l10n.businessProfile
+              : l10n.privateProfile,
+        ),
+        const SizedBox(height: 8),
+        FilledButton.tonalIcon(
+          onPressed: controller.isSaving
+              ? null
+              : () => _stopSession(controller, session.id, l10n),
+          icon: const Icon(Icons.stop_circle_outlined),
+          label: Text(l10n.stopSession),
+        ),
+        OutlinedButton.icon(
+          onPressed: controller.isSaving
+              ? null
+              : () => _extendSession(controller, session.id, l10n),
+          icon: const Icon(Icons.add_alarm_rounded),
+          label: Text(l10n.extendSession),
+        ),
       ],
     );
   }
@@ -2339,4 +2487,72 @@ class _PanelSkeleton extends StatelessWidget {
       ],
     ],
   );
+}
+
+class _SessionCountdown extends StatefulWidget {
+  const _SessionCountdown({required this.endAt, required this.onExpired});
+
+  final DateTime endAt;
+  final Future<void> Function() onExpired;
+
+  @override
+  State<_SessionCountdown> createState() => _SessionCountdownState();
+}
+
+class _SessionCountdownState extends State<_SessionCountdown> {
+  Timer? _timer;
+  bool _expiryNotified = false;
+
+  int get _secondsRemaining =>
+      math.max(0, widget.endAt.difference(DateTime.now()).inSeconds).toInt();
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (!mounted) return;
+      setState(() {});
+      if (_secondsRemaining == 0) _notifyExpired();
+    });
+    if (_secondsRemaining == 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _notifyExpired());
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _SessionCountdown oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.endAt != widget.endAt) {
+      _expiryNotified = false;
+      if (_secondsRemaining == 0) _notifyExpired();
+    }
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  void _notifyExpired() {
+    if (_expiryNotified || !mounted) return;
+    _expiryNotified = true;
+    unawaited(widget.onExpired());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final seconds = _secondsRemaining;
+    final hours = (seconds ~/ 3600).toString().padLeft(2, '0');
+    final minutes = (seconds ~/ 60 % 60).toString().padLeft(2, '0');
+    final remainingSeconds = (seconds % 60).toString().padLeft(2, '0');
+    return Text(
+      '$hours:$minutes:$remainingSeconds',
+      style: Theme.of(context).textTheme.headlineMedium?.copyWith(
+        color: AppTheme.primaryDark,
+        fontWeight: FontWeight.w900,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
 }
