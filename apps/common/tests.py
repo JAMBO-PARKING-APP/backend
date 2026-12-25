@@ -1,10 +1,14 @@
 from decimal import Decimal
+import re
+import time
 from uuid import uuid4
+from urllib.parse import urlparse
 
 from django.core.cache import cache
 from django.test import TestCase, override_settings
-from django.urls import reverse
+from django.urls import resolve, reverse
 from django.utils import timezone
+from unittest.mock import Mock, patch
 
 from apps.accounts.models import User, Vehicle, Wallet
 from apps.common.models import Country, set_current_country
@@ -577,3 +581,303 @@ class UserAdminDashboardTests(TestCase):
         self.assertTrue(form.is_valid(), form.errors)
         created_user = form.save()
         self.assertTrue(created_user.check_password('strong-test-password-123!'))
+
+
+@override_settings(
+    CACHES={
+        'default': {
+            'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
+        },
+    },
+    RESEND_API_KEY='test-api-key',
+    RESEND_FROM_EMAIL='Space Park Admin <park@dsdwallet.com>',
+    ADMIN_TOTP_ENCRYPTION_KEY='test-admin-totp-encryption-key',
+    PASSWORD_RESET_TIMEOUT=86400,
+    LANGUAGE_CODE='en',
+    LANGUAGES=(('en', 'English'),),
+)
+class AdminAuthenticationTests(TestCase):
+    def setUp(self):
+        cache.clear()
+        self.admin = User.objects.create_user(
+            phone='+256700000100',
+            password='test-password',
+            first_name='Portal',
+            last_name='Admin',
+            email='admin@example.com',
+            role=UserRole.ADMIN,
+        )
+        self.resend_response = Mock(ok=True, status_code=200)
+
+    @staticmethod
+    def _code_from_resend(mock_send):
+        email_html = mock_send.call_args.kwargs['json']['html']
+        match = re.search(r'letter-spacing:8px[^>]*>(\d{6})</span>', email_html)
+        if not match:
+            raise AssertionError('The rendered verification email did not contain a six-digit code.')
+        return match.group(1)
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_first_admin_login_requires_email_otp_setup(self, mock_send):
+        mock_send.return_value = self.resend_response
+
+        response = self.client.post(reverse('login'), {
+            'username': str(self.admin.phone),
+            'password': 'test-password',
+        })
+        self.assertRedirects(response, reverse('admin-mfa-setup'), fetch_redirect_response=False)
+
+        response = self.client.post(reverse('admin-mfa-setup'), {
+            'action': 'start_email',
+            'email': self.admin.email,
+        })
+        self.assertRedirects(response, reverse('admin-mfa-setup'), fetch_redirect_response=False)
+        response = self.client.get(reverse('admin-mfa-setup'))
+        self.assertContains(response, 'data-expiry=')
+        self.assertEqual(mock_send.call_args.kwargs['json']['from'], 'Space Park Admin <park@dsdwallet.com>')
+        self.assertEqual(mock_send.call_args.kwargs['json']['to'], [self.admin.email])
+
+        code = self._code_from_resend(mock_send)
+        response = self.client.post(reverse('admin-mfa-setup'), {
+            'action': 'verify_email',
+            'code': code,
+        })
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.admin_email_otp_enabled)
+        self.assertTrue(self.client.session.get('_auth_user_id'))
+
+        self.client.post(reverse('logout'))
+        response = self.client.post(reverse('login'), {
+            'username': str(self.admin.phone),
+            'password': 'test-password',
+        })
+        self.assertRedirects(response, reverse('admin-mfa-challenge'), fetch_redirect_response=False)
+        code = self._code_from_resend(mock_send)
+        response = self.client.post(reverse('admin-mfa-challenge'), {
+            'method': 'email',
+            'code': code,
+        })
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_email_otp_expires_and_resend_is_throttled(self, mock_send):
+        mock_send.return_value = self.resend_response
+        from apps.common.admin_auth_views import (
+            OTPResendTooSoon,
+            _send_email_otp,
+            _verify_email_otp,
+        )
+
+        _send_email_otp(self.admin, self.admin.email)
+        code = self._code_from_resend(mock_send)
+        with self.assertRaises(OTPResendTooSoon):
+            _send_email_otp(self.admin, self.admin.email)
+
+        with patch('apps.common.admin_auth_views.time.time', return_value=time.time() + 601):
+            valid, result = _verify_email_otp(self.admin, code)
+        self.assertFalse(valid)
+        self.assertEqual(result, 'expired')
+
+    def test_totp_enrollment_is_required_and_code_cannot_be_replayed(self):
+        from django.conf import settings
+        from apps.common.admin_auth_views import (
+            _accept_totp_counter,
+            _decrypt_totp_secret,
+            _totp_code,
+            _totp_fernet,
+        )
+
+        response = self.client.post(reverse('login'), {
+            'username': str(self.admin.phone),
+            'password': 'test-password',
+        })
+        self.assertRedirects(response, reverse('admin-mfa-setup'), fetch_redirect_response=False)
+        self.client.post(reverse('admin-mfa-setup'), {'action': 'start_totp'})
+        response = self.client.get(reverse('admin-mfa-setup'))
+        self.assertContains(response, 'data:image/png;base64,')
+        secret = self.client.session['admin_totp_setup_secret']
+        code = _totp_code(secret)
+
+        response = self.client.post(reverse('admin-mfa-setup'), {
+            'action': 'verify_totp',
+            'code': code,
+        })
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+        self.admin.refresh_from_db()
+        self.assertNotEqual(self.admin.admin_totp_secret, secret)
+        self.assertEqual(_decrypt_totp_secret(self.admin.admin_totp_secret), secret)
+        legacy_secret = _totp_fernet(settings.SECRET_KEY).encrypt(secret.encode()).decode('ascii')
+        self.assertEqual(_decrypt_totp_secret(legacy_secret), secret)
+        self.assertIsNotNone(self.admin.admin_totp_last_counter)
+        self.assertFalse(_accept_totp_counter(self.admin, self.admin.admin_totp_last_counter))
+
+    def test_totp_sign_in_rejects_replayed_code(self):
+        from apps.common.admin_auth_views import _encrypt_totp_secret, _new_totp_secret, _totp_code
+
+        secret = _new_totp_secret()
+        self.admin.admin_totp_secret = _encrypt_totp_secret(secret)
+        self.admin.save(update_fields=['admin_totp_secret', 'updated_at'])
+        counter = int(time.time() // 30) + 1
+        fixed_time = counter * 30 + 1
+
+        with patch('apps.common.admin_auth_views.time.time', return_value=fixed_time):
+            response = self.client.post(reverse('login'), {
+                'username': str(self.admin.phone),
+                'password': 'test-password',
+            })
+            self.assertRedirects(response, reverse('admin-mfa-challenge'), fetch_redirect_response=False)
+            response = self.client.post(reverse('admin-mfa-challenge'), {
+                'method': 'totp',
+                'code': _totp_code(secret, fixed_time),
+            })
+            self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+            self.client.post(reverse('logout'))
+            response = self.client.post(reverse('login'), {
+                'username': str(self.admin.phone),
+                'password': 'test-password',
+            })
+            self.assertRedirects(response, reverse('admin-mfa-challenge'), fetch_redirect_response=False)
+            response = self.client.post(reverse('admin-mfa-challenge'), {
+                'method': 'totp',
+                'code': _totp_code(secret, fixed_time),
+            })
+            self.assertRedirects(response, reverse('admin-mfa-challenge'), fetch_redirect_response=False)
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_totp_is_default_when_both_methods_are_enabled(self, mock_send):
+        from apps.common.admin_auth_views import _encrypt_totp_secret, _new_totp_secret
+
+        mock_send.return_value = self.resend_response
+        self.admin.admin_email_otp_enabled = True
+        self.admin.admin_totp_secret = _encrypt_totp_secret(_new_totp_secret())
+        self.admin.save(update_fields=['admin_email_otp_enabled', 'admin_totp_secret', 'updated_at'])
+
+        response = self.client.post(reverse('login'), {
+            'username': str(self.admin.phone),
+            'password': 'test-password',
+        })
+        self.assertRedirects(response, reverse('admin-mfa-challenge'), fetch_redirect_response=False)
+        mock_send.assert_not_called()
+
+        response = self.client.get(reverse('admin-mfa-challenge'))
+        self.assertContains(response, 'id="totp-code"')
+        self.assertContains(response, 'Use email code instead')
+        self.assertNotContains(response, 'id="email-code"')
+
+        response = self.client.post(reverse('admin-mfa-challenge'), {'action': 'send_email'})
+        self.assertRedirects(response, reverse('admin-mfa-challenge'), fetch_redirect_response=False)
+        code = self._code_from_resend(mock_send)
+        response = self.client.get(reverse('admin-mfa-challenge'))
+        self.assertContains(response, 'id="email-code"')
+        self.assertNotContains(response, 'id="totp-code"')
+        self.assertContains(response, 'Use authenticator app instead')
+
+        response = self.client.post(reverse('admin-mfa-challenge'), {
+            'method': 'email',
+            'code': code,
+        })
+        self.assertRedirects(response, reverse('dashboard'), fetch_redirect_response=False)
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_admin_password_reset_sends_single_use_reset_link(self, mock_send):
+        mock_send.return_value = self.resend_response
+        response = self.client.post(reverse('admin-password-reset'), {'email': self.admin.email})
+        self.assertRedirects(response, reverse('admin-password-reset-sent'), fetch_redirect_response=False)
+
+        email_html = mock_send.call_args.kwargs['json']['html']
+        reset_url = re.search(r'href="(https?://[^"]+)"', email_html).group(1)
+        reset_path = urlparse(reset_url).path
+        match = resolve(reset_path)
+        self.assertEqual(match.url_name, 'admin-password-reset-confirm')
+
+        response = self.client.post(reset_path, {
+            'password': 'Qw9!Reset-Moonlight-46',
+            'password_confirm': 'Qw9!Reset-Moonlight-46',
+        })
+        self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
+        self.admin.refresh_from_db()
+        self.assertTrue(self.admin.check_password('Qw9!Reset-Moonlight-46'))
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_password_reset_does_not_reveal_unknown_accounts(self, mock_send):
+        response = self.client.post(reverse('admin-password-reset'), {'email': 'unknown@example.com'})
+        self.assertRedirects(response, reverse('admin-password-reset-sent'), fetch_redirect_response=False)
+        mock_send.assert_not_called()
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_admin_creation_emails_username_and_password_setup_link(self, mock_send):
+        mock_send.return_value = self.resend_response
+        root_admin = User.objects.create_superuser(
+            phone='+256700000101',
+            password='root-admin-test-password',
+            first_name='Root',
+            last_name='Admin',
+            email='root@example.com',
+        )
+        self.client.force_login(root_admin)
+
+        response = self.client.post(reverse('user-create'), {
+            'phone': '+256700000102',
+            'first_name': 'Invited',
+            'last_name': 'Administrator',
+            'email': 'invited-admin@example.com',
+            'role': UserRole.ADMIN,
+            'is_active': 'on',
+        })
+        invited_admin = User.objects.get(email='invited-admin@example.com')
+        self.assertRedirects(
+            response,
+            reverse('user-detail', kwargs={'pk': invited_admin.pk}),
+            fetch_redirect_response=False,
+        )
+        self.assertFalse(invited_admin.has_usable_password())
+
+        email_html = mock_send.call_args.kwargs['json']['html']
+        self.assertIn(str(invited_admin.phone), email_html)
+        setup_url = re.search(r'href="(https?://[^"]+)"', email_html).group(1)
+        setup_path = urlparse(setup_url).path
+        self.assertEqual(resolve(setup_path).url_name, 'admin-password-reset-confirm')
+        self.assertContains(self.client.get(setup_path), 'Choose a new password')
+        self.assertIn('Set your password', email_html)
+        self.assertNotIn('Qw9!Reset', email_html)
+
+        password = 'Z8!Nova-Bridge-Quartz-54'
+        response = self.client.post(setup_path, {
+            'password': password,
+            'password_confirm': password,
+        })
+        self.assertRedirects(response, reverse('login'), fetch_redirect_response=False)
+        invited_admin.refresh_from_db()
+        self.assertTrue(invited_admin.check_password(password))
+
+        response = self.client.post(reverse('login'), {
+            'username': str(invited_admin.phone),
+            'password': password,
+        })
+        self.assertRedirects(response, reverse('admin-mfa-setup'), fetch_redirect_response=False)
+
+    @patch('apps.common.admin_auth_views.requests.post')
+    def test_admin_creation_rolls_back_when_invitation_cannot_be_sent(self, mock_send):
+        mock_send.return_value = Mock(ok=False, status_code=403)
+        root_admin = User.objects.create_superuser(
+            phone='+256700000103',
+            password='root-admin-test-password',
+            first_name='Root',
+            last_name='Admin',
+            email='root@example.com',
+        )
+        self.client.force_login(root_admin)
+
+        response = self.client.post(reverse('user-create'), {
+            'phone': '+256700000104',
+            'first_name': 'No',
+            'last_name': 'Invitation',
+            'email': 'no-invite@example.com',
+            'role': UserRole.ADMIN,
+            'is_active': 'on',
+        })
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'The account was not created')
+        self.assertFalse(User.objects.filter(email='no-invite@example.com').exists())

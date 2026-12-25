@@ -3,6 +3,7 @@ from django.contrib.auth.forms import UserCreationForm
 from django.utils.translation import gettext_lazy as _
 
 from apps.accounts.models import User
+from apps.common.constants import UserRole
 from apps.common.models import Country
 from apps.parking.models import Zone
 
@@ -115,6 +116,9 @@ class UserAdminCreateForm(UserCreationForm):
 
     def __init__(self, *args, requester=None, country_id=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self.admin_invitation = (
+            self.data.get('role') or self.initial.get('role')
+        ) == UserRole.ADMIN
         for field in self.fields.values():
             if isinstance(field.widget, forms.CheckboxInput):
                 field.widget.attrs['class'] = 'form-check-input'
@@ -128,5 +132,34 @@ class UserAdminCreateForm(UserCreationForm):
                 if choice[0] != 'admin'
             ]
             self.fields['country'].disabled = True
+        if self.admin_invitation:
+            self.fields['email'].required = True
+            self.fields['email'].help_text = _(
+                'A secure password setup invitation will be sent to this address.'
+            )
+            self.fields['password1'].required = False
+            self.fields['password2'].required = False
         if country_id:
             self.fields['country'].queryset = Country.objects.filter(pk=country_id)
+
+    def clean(self):
+        cleaned_data = super().clean()
+        if cleaned_data.get('role') == UserRole.ADMIN:
+            if not cleaned_data.get('is_active'):
+                self.add_error('is_active', _(
+                    'An administrator must be active to receive an invitation.'
+                ))
+            if not cleaned_data.get('email'):
+                self.add_error('email', _('An email address is required for an administrator invitation.'))
+        return cleaned_data
+
+    def save(self, commit=True):
+        if self.cleaned_data.get('role') != UserRole.ADMIN:
+            return super().save(commit=commit)
+
+        user = forms.ModelForm.save(self, commit=False)
+        user.set_unusable_password()
+        if commit:
+            user.save()
+            self.save_m2m()
+        return user

@@ -1,9 +1,15 @@
 from django.urls import path
 from . import views
+from . import admin_auth_views
 
 urlpatterns = [
     path('', views.DashboardView.as_view(), name='dashboard'),
-    path('login/', views.LoginView.as_view(), name='login'),
+    path('login/', admin_auth_views.LoginView.as_view(), name='login'),
+    path('login/mfa/setup/', admin_auth_views.AdminMFASetupView.as_view(), name='admin-mfa-setup'),
+    path('login/mfa/', admin_auth_views.AdminMFAChallengeView.as_view(), name='admin-mfa-challenge'),
+    path('login/password-reset/', admin_auth_views.AdminPasswordResetRequestView.as_view(), name='admin-password-reset'),
+    path('login/password-reset/<uidb64>/<token>/', admin_auth_views.AdminPasswordResetConfirmView.as_view(), name='admin-password-reset-confirm'),
+    path('login/password-reset/sent/', admin_auth_views.AdminPasswordResetSentView.as_view(), name='admin-password-reset-sent'),
     path('logout/', views.LogoutView.as_view(), name='logout'),
     path('search/', views.GlobalSearchView.as_view(), name='global-search'),
     path('switch-country/', views.SwitchCountryView.as_view(), name='switch-country'),

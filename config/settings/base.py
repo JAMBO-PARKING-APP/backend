@@ -144,6 +144,7 @@ AUTH_PASSWORD_VALIDATORS = [
     {'NAME': 'django.contrib.auth.password_validation.CommonPasswordValidator'},
     {'NAME': 'django.contrib.auth.password_validation.NumericPasswordValidator'},
 ]
+PASSWORD_RESET_TIMEOUT = 86400
 
 LANGUAGE_CODE = 'en-us'
 TIME_ZONE = 'Africa/Kampala'
@@ -306,6 +307,14 @@ EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
 EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
 EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
 DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default='union.crm.products@gmail.com')
+RESEND_API_KEY = config('RESEND_API_KEY', default='')
+RESEND_FROM_EMAIL = config('RESEND_FROM_EMAIL', default='Space Park Admin <park@dsdwallet.com>')
+ADMIN_TOTP_ENCRYPTION_KEY = config('ADMIN_TOTP_ENCRYPTION_KEY', default=SECRET_KEY)
+ADMIN_TOTP_ENCRYPTION_KEY_FALLBACKS = config(
+    'ADMIN_TOTP_ENCRYPTION_KEY_FALLBACKS',
+    default='',
+    cast=lambda value: [item.strip() for item in value.split(',') if item.strip()],
+)
 FIREBASE_CREDENTIALS_PATH = Path(
     config(
         'FIREBASE_CREDENTIALS_PATH',

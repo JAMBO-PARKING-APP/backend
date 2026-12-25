@@ -56,6 +56,13 @@ Never commit hardcoded secrets (API keys, passwords, tokens) to version control.
 | `GOOGLE_API_KEY`| `gemini_api_key_xxx` | Access to the Gemini AI models. |
 | `GOOGLE_MAPS_API_KEY` | Google Maps key also configured for the Android app | Loads maps in the Android apps and custom admin dashboard. |
 | `FIREBASE_JSON` | `path/to/service.json`| Infrastructure access to push notifications. |
+| `RESEND_API_KEY` | Resend API key injected at runtime | Sends administrator email verification codes and password-reset links. |
+| `RESEND_FROM_EMAIL` | `Space Park Admin <park@dsdwallet.com>` | Verified sender address for administrator security emails. |
+| `ADMIN_TOTP_ENCRYPTION_KEY` | A dedicated random key generated and stored at runtime | Encrypts authenticator secrets at rest; keep stable or configure old values in `ADMIN_TOTP_ENCRYPTION_KEY_FALLBACKS` during key rotation. |
+
+Administrator portal sign-in requires a one-time email code or an authenticator-app TOTP. Email codes expire after 10 minutes and can be resent after a short cooldown. Keep the Resend key in the production secret store/environment, never in source control. The sender domain must be verified in Resend before delivery will succeed.
+
+When a superuser creates an administrator from User Management, an email address is required and password fields are hidden. The new account is created with no usable password and receives its phone-number username plus a single-use, 24-hour password setup link. If the invitation cannot be delivered, account creation is rolled back so the administrator can retry.
 
 ---
 

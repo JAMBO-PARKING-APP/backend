@@ -1,6 +1,6 @@
 from django.shortcuts import render, redirect, get_object_or_404
 from django.http import Http404
-from django.contrib.auth import authenticate, login, logout
+from django.contrib.auth import logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin, UserPassesTestMixin
 from django.views.generic import TemplateView, View, ListView, DetailView, CreateView, UpdateView, DeleteView
@@ -31,6 +31,7 @@ import json
 from apps.common.constants import UserRole, CURRENCY_SYMBOLS, DEFAULT_CURRENCY, ParkingStatus, TransactionStatus
 from apps.common.utils import truncate_coord, get_user_local_time
 from .forms import UserAdminChangeForm, UserAdminCreateForm
+from .admin_auth_views import EmailDeliveryError, send_admin_account_invitation
 from .models import Country, SystemConfiguration, RegionalModel, get_current_country
 from apps.accounts.models import User, Vehicle
 from apps.parking.models import Zone, ParkingSlot, ParkingSession, Reservation
@@ -410,24 +411,6 @@ class DashboardView(LoginRequiredMixin, TemplateView):
 
         return context
 
-class LoginView(View):
-    def get(self, request):
-        if request.user.is_authenticated:
-            return redirect('dashboard')
-        return render(request, 'auth/login.html')
-
-    def post(self, request):
-        username = request.POST.get('username')
-        password = request.POST.get('password')
-        
-        user = authenticate(request, username=username, password=password)
-        if user and user.role in [UserRole.ADMIN, UserRole.OFFICER]:
-            login(request, user)
-            return redirect('dashboard')
-        
-        messages.error(request, _('Invalid credentials or insufficient permissions'))
-        return render(request, 'auth/login.html')
-
 class LogoutView(View):
     def post(self, request):
         logout(request)
@@ -693,6 +676,28 @@ class UserCreateView(AdminRequiredMixin, CreateView):
         kwargs['requester'] = self.request.user
         kwargs['country_id'] = self.request.session.get('selected_country_id')
         return kwargs
+
+    def form_valid(self, form):
+        if not form.admin_invitation:
+            return super().form_valid(form)
+        try:
+            with transaction.atomic():
+                self.object = form.save()
+                send_admin_account_invitation(self.object, self.request)
+        except EmailDeliveryError as exc:
+            logging.getLogger(__name__).warning(
+                'Admin account invitation delivery failed: %s',
+                exc,
+            )
+            self.object = None
+            form.add_error(
+                None,
+                _('The admin invitation could not be sent. The account was not created; please try again.'),
+            )
+            return self.form_invalid(form)
+
+        messages.success(self.request, _('Admin account created and invitation email sent.'))
+        return redirect(self.get_success_url())
 
     def get_success_url(self):
         return reverse_lazy('user-detail', kwargs={'pk': self.object.pk})

@@ -1,0 +1,89 @@
+{% extends "auth/security_base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "Verify your sign-in" %}{% endblock %}
+{% block content %}
+<h1 class="auth-title" id="security-title">{% trans "Verify your sign-in" %}</h1>
+<p class="auth-subtitle">{% trans "Verify with your authenticator app or choose email verification." %}</p>
+
+{% if totp_enabled and selected_method == "totp" %}
+<div class="border rounded-3 p-3 mb-3">
+    <h2 class="h5"><i class="bi bi-phone me-2" aria-hidden="true"></i>{% trans "Authenticator app" %}</h2>
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="method" value="totp">
+        <label class="form-label" for="totp-code">{% trans "Six-digit authenticator code" %}</label>
+        <input class="form-control text-center" type="text" id="totp-code" name="code" inputmode="numeric"
+               autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required autofocus>
+        <button class="btn btn-primary w-100 mt-3" type="submit">{% trans "Verify and continue" %}</button>
+    </form>
+    {% if email_enabled %}
+    <form method="post" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="send_email">
+        <button class="btn btn-outline-secondary w-100" type="submit">{% trans "Use email code instead" %}</button>
+    </form>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if email_enabled and selected_method == "email" %}
+<div class="border rounded-3 p-3 mb-3">
+    <h2 class="h5"><i class="bi bi-envelope me-2" aria-hidden="true"></i>{% trans "Email one-time code" %}</h2>
+    {% if otp_sent %}
+        <p class="text-muted">{% trans "We sent a code to" %} {{ masked_email }}.
+            {% trans "Code expires in" %} <span class="otp-countdown" data-expiry="{{ otp_expires_at }}">{{ otp_remaining }}</span>
+        </p>
+        <form method="post">
+            {% csrf_token %}
+            <input type="hidden" name="method" value="email">
+            <label class="form-label" for="email-code">{% trans "Six-digit email code" %}</label>
+            <input class="form-control text-center" type="text" id="email-code" name="code" inputmode="numeric"
+                   autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" required>
+            <button class="btn btn-primary w-100 mt-3" type="submit">{% trans "Verify and continue" %}</button>
+        </form>
+    {% else %}
+        <p class="text-muted">{% trans "Send a code to your verified admin email address." %}</p>
+    {% endif %}
+    <form method="post" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="send_email">
+        <button class="btn btn-outline-primary w-100" type="submit">
+            {% if otp_sent %}{% trans "Resend email code" %}{% else %}{% trans "Send email code" %}{% endif %}
+        </button>
+    </form>
+    {% if totp_enabled %}
+    <form method="post" class="mt-2">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="use_totp">
+        <button class="btn btn-link w-100" type="submit">{% trans "Use authenticator app instead" %}</button>
+    </form>
+    {% endif %}
+</div>
+{% endif %}
+
+{% if email_enabled and not totp_enabled %}
+<form method="post" class="mb-3">
+    {% csrf_token %}
+    <input type="hidden" name="action" value="setup_totp">
+    <button class="btn btn-link w-100" type="submit">{% trans "Add an authenticator app" %}</button>
+</form>
+{% elif totp_enabled and not email_enabled %}
+<p class="text-center"><a href="{% url 'admin-mfa-setup' %}">{% trans "Add email verification" %}</a></p>
+{% endif %}
+<p class="text-center mb-0"><a href="{% url 'login' %}">{% trans "Return to sign in" %}</a></p>
+{% endblock %}
+{% block scripts %}
+<script>
+    document.querySelectorAll('[data-expiry]').forEach((timer) => {
+        const expiry = Number(timer.dataset.expiry);
+        const update = () => {
+            const seconds = Math.max(0, Math.ceil((expiry - Date.now()) / 1000));
+            timer.textContent = `${String(Math.floor(seconds / 60)).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+            if (seconds === 0) timer.classList.add('text-danger');
+        };
+        update();
+        window.setInterval(update, 1000);
+    });
+</script>
+{% endblock %}

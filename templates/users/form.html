@@ -24,7 +24,8 @@
 
         <div class="row g-3">
             {% for field in form %}
-            <div class="col-md-{% if field.name == 'address' or field.name == 'assigned_zones' or field.name == 'last_login_device' %}12{% else %}6{% endif %}">
+            <div class="col-md-{% if field.name == 'address' or field.name == 'assigned_zones' or field.name == 'last_login_device' %}12{% else %}6{% endif %}"
+                 {% if field.name == 'password1' or field.name == 'password2' %}data-password-field{% if form.admin_invitation %} hidden{% endif %}{% endif %}>
                 {% if field.field.widget.input_type == 'checkbox' %}
                 <div class="form-check form-switch mt-4">
                     {{ field }}
@@ -43,15 +44,49 @@
         {% if not object %}
         <div class="alert alert-info mt-4 mb-0">
             <i class="bi bi-info-circle me-2"></i>
-            {% trans "The user will sign in with the phone number and password set above." %}
+            <span id="standard-credentials-hint" {% if form.admin_invitation %}class="d-none"{% endif %}>
+                {% trans "The user will sign in with the phone number and password set above." %}
+            </span>
+            <span id="admin-invitation-hint" {% if not form.admin_invitation %}class="d-none"{% endif %}>
+                {% trans "The admin will receive an email with their phone-number username and a secure link to set their own password." %}
+            </span>
         </div>
         {% endif %}
     </div>
     <div class="card-footer bg-white d-flex justify-content-end gap-2">
         <a class="btn btn-light" href="{% if object %}{% url 'user-detail' object.pk %}{% else %}{% url 'user-list' %}{% endif %}">{% trans "Cancel" %}</a>
         <button type="submit" class="btn btn-primary">
-            <i class="bi bi-check-lg me-2"></i>{% if object %}{% trans "Save Changes" %}{% else %}{% trans "Create User" %}{% endif %}
+            <i class="bi bi-check-lg me-2"></i>
+            <span id="submit-label">{% if object %}{% trans "Save Changes" %}{% elif form.admin_invitation %}{% trans "Create Admin and Send Invitation" %}{% else %}{% trans "Create User" %}{% endif %}</span>
         </button>
     </div>
 </form>
+{% endblock %}
+
+{% block extra_js %}
+{{ block.super }}
+{% if not object %}
+<script>
+    (() => {
+        const role = document.getElementById('id_role');
+        const passwordFields = document.querySelectorAll('[data-password-field]');
+        const standardHint = document.getElementById('standard-credentials-hint');
+        const adminHint = document.getElementById('admin-invitation-hint');
+        const submitLabel = document.getElementById('submit-label');
+        if (!role) return;
+
+        const updateCredentials = () => {
+            const isAdmin = role.value === 'admin';
+            passwordFields.forEach((field) => { field.hidden = isAdmin; });
+            standardHint.classList.toggle('d-none', isAdmin);
+            adminHint.classList.toggle('d-none', !isAdmin);
+            submitLabel.textContent = isAdmin
+                ? '{% trans "Create Admin and Send Invitation" %}'
+                : '{% trans "Create User" %}';
+        };
+        role.addEventListener('change', updateCredentials);
+        updateCredentials();
+    })();
+</script>
+{% endif %}
 {% endblock %}
