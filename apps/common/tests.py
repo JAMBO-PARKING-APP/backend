@@ -207,6 +207,46 @@ class UserAdminDashboardTests(TestCase):
         self.assertContains(response, 'Parking sessions')
         self.assertContains(response, 'Account controls')
 
+    def test_superuser_can_open_admin_detail_outside_active_country_scope(self):
+        other_country = Country.objects.create(
+            name='Cross Scope Admin Country',
+            iso_code='CS',
+            currency='EUR',
+            currency_symbol='€',
+            phone_code='+996',
+        )
+        scoped_country = Country.objects.create(
+            name='Scoped Superuser Country',
+            iso_code='SU',
+            currency='UGX',
+            currency_symbol='UGX',
+            phone_code='+995',
+        )
+        root_admin = User.objects.create_superuser(
+            phone='+256700000105',
+            password='root-admin-test-password',
+            first_name='Root',
+            last_name='Admin',
+            email='root@example.com',
+        )
+        invited_admin = User.objects.create_user(
+            phone='+256700000106',
+            password=None,
+            first_name='Invited',
+            last_name='Admin',
+            email='invited@example.com',
+            role=UserRole.ADMIN,
+            country=other_country,
+        )
+        self.client.force_login(root_admin)
+        session = self.client.session
+        session['selected_country_id'] = str(scoped_country.pk)
+        session.save()
+
+        response = self.client.get(reverse('user-detail', kwargs={'pk': invited_admin.pk}))
+
+        self.assertEqual(response.status_code, 200)
+
     def test_user_detail_shows_each_wallet_balance_in_its_currency(self):
         euro_country = Country.objects.create(
             name='Euro Wallet Country',
@@ -809,6 +849,13 @@ class AdminAuthenticationTests(TestCase):
     @patch('apps.common.admin_auth_views.requests.post')
     def test_admin_creation_emails_username_and_password_setup_link(self, mock_send):
         mock_send.return_value = self.resend_response
+        country = Country.objects.create(
+            name='Admin Invite Country',
+            iso_code='AI',
+            currency='UGX',
+            currency_symbol='UGX',
+            phone_code='+997',
+        )
         root_admin = User.objects.create_superuser(
             phone='+256700000101',
             password='root-admin-test-password',
@@ -817,6 +864,13 @@ class AdminAuthenticationTests(TestCase):
             email='root@example.com',
         )
         self.client.force_login(root_admin)
+        session = self.client.session
+        session['selected_country_id'] = str(country.pk)
+        session.save()
+
+        create_page = self.client.get(reverse('user-create'))
+        self.assertContains(create_page, 'input.disabled = isAdmin;')
+        self.assertContains(create_page, 'input.required = !isAdmin;')
 
         response = self.client.post(reverse('user-create'), {
             'phone': '+256700000102',
@@ -827,12 +881,17 @@ class AdminAuthenticationTests(TestCase):
             'is_active': 'on',
         })
         invited_admin = User.objects.get(email='invited-admin@example.com')
+        self.assertEqual(invited_admin.country, country)
         self.assertRedirects(
             response,
             reverse('user-detail', kwargs={'pk': invited_admin.pk}),
             fetch_redirect_response=False,
         )
         self.assertFalse(invited_admin.has_usable_password())
+        self.assertEqual(
+            self.client.get(reverse('user-detail', kwargs={'pk': invited_admin.pk})).status_code,
+            200,
+        )
 
         email_html = mock_send.call_args.kwargs['json']['html']
         self.assertIn(str(invited_admin.phone), email_html)

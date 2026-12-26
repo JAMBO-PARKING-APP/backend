@@ -77,7 +77,12 @@
 
         const updateCredentials = () => {
             const isAdmin = role.value === 'admin';
-            passwordFields.forEach((field) => { field.hidden = isAdmin; });
+            passwordFields.forEach((container) => {
+                container.hidden = isAdmin;
+                const input = container.querySelector('input');
+                input.disabled = isAdmin;
+                input.required = !isAdmin;
+            });
             standardHint.classList.toggle('d-none', isAdmin);
             adminHint.classList.toggle('d-none', !isAdmin);
             submitLabel.textContent = isAdmin

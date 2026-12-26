@@ -8,6 +8,10 @@
     font-family: var(--font);
 }
 
+@view-transition {
+    navigation: none;
+}
+
 .admin-shell .sidebar {
     width: var(--sidebar-w);
     z-index: 1000;

@@ -498,7 +498,14 @@ class UserDetailView(AdminRequiredMixin, DetailView):
     def get_queryset(self):
         queryset = User.objects.all()
         active_country = _active_country_id(self.request)
-        if active_country:
+        if active_country and not (
+            self.request.user.is_superuser and
+            self.kwargs.get(self.pk_url_kwarg) and
+            User.objects.filter(
+                pk=self.kwargs[self.pk_url_kwarg],
+                role=UserRole.ADMIN,
+            ).exists()
+        ):
             queryset = queryset.filter(country_id=active_country)
         return queryset
 
@@ -674,10 +681,25 @@ class UserCreateView(AdminRequiredMixin, CreateView):
     def get_form_kwargs(self):
         kwargs = super().get_form_kwargs()
         kwargs['requester'] = self.request.user
-        kwargs['country_id'] = self.request.session.get('selected_country_id')
+        kwargs['country_id'] = _active_country_id(self.request)
         return kwargs
 
+    def get_initial(self):
+        initial = super().get_initial()
+        country_id = _active_country_id(self.request) or self.request.user.country_id
+        if country_id:
+            initial['country'] = country_id
+        return initial
+
     def form_valid(self, form):
+        if not form.cleaned_data.get('country'):
+            country_id = _active_country_id(self.request)
+            country = (
+                Country.objects.filter(pk=country_id, is_active=True).first()
+                if country_id else None
+            )
+            form.instance.country = country or self.request.user.country
+
         if not form.admin_invitation:
             return super().form_valid(form)
         try:
